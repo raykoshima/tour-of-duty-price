@@ -16,6 +16,8 @@ import { log } from "./log.ts";
 import type { Monitor } from "./monitor.ts";
 
 const MAX_EMBEDS_PER_MESSAGE = 10;
+/** Per-user wait between public /mvm replies outside the update channel. */
+const MVM_COOLDOWN_MS = 60_000;
 const UPDATE_CHANNEL_TYPES = [ChannelType.GuildText, ChannelType.GuildAnnouncement] as const;
 const REQUIRED_PERMISSIONS = {
   "View Channel": PermissionFlagsBits.ViewChannel,
@@ -46,9 +48,38 @@ export interface Bot {
   notify(embeds: APIEmbed[]): Promise<void>;
 }
 
-async function handleMvm(interaction: ChatInputCommandInteraction, monitor: Monitor) {
-  // Answers from recorded prices only: the command never triggers a request to a platform.
-  await interaction.reply({ content: "**Tour of Duty Ticket**: latest recorded prices", embeds: latestPriceEmbeds(monitor) });
+/**
+ * Answers from recorded prices only: the command never triggers a request to a platform.
+ * In the server's update channel the reply is private and unlimited. Elsewhere it is public,
+ * and each user waits MVM_COOLDOWN_MS between uses so the channel can't be flooded.
+ */
+async function handleMvm(
+  interaction: ChatInputCommandInteraction,
+  monitor: Monitor,
+  db: Db,
+  lastPublicUse: Map<string, number>,
+) {
+  const reply = { content: "**Tour of Duty Ticket**: latest recorded prices", embeds: latestPriceEmbeds(monitor) };
+  const settings = interaction.guildId
+    ? await db.guildSettings.findUnique({ where: { guildId: interaction.guildId } })
+    : null;
+  if (settings?.channelId === interaction.channelId) {
+    await interaction.reply({ ...reply, flags: MessageFlags.Ephemeral });
+    return;
+  }
+
+  const now = Date.now();
+  const readyAt = (lastPublicUse.get(interaction.user.id) ?? 0) + MVM_COOLDOWN_MS;
+  if (now < readyAt) {
+    await interaction.reply({
+      content: `You can use /mvm here again <t:${Math.ceil(readyAt / 1000)}:R>.`,
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+  for (const [userId, usedAt] of lastPublicUse) if (usedAt + MVM_COOLDOWN_MS <= now) lastPublicUse.delete(userId);
+  lastPublicUse.set(interaction.user.id, now);
+  await interaction.reply(reply);
 }
 
 async function handleSetup(interaction: ChatInputCommandInteraction, db: Db) {
@@ -88,6 +119,7 @@ async function handleSetup(interaction: ChatInputCommandInteraction, db: Db) {
 
 export async function startBot(token: string, db: Db, monitor: Monitor): Promise<Bot> {
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  const lastPublicMvm = new Map<string, number>();
 
   client.once(Events.ClientReady, async (ready) => {
     await ready.application.commands.set(COMMANDS);
@@ -101,7 +133,7 @@ export async function startBot(token: string, db: Db, monitor: Monitor): Promise
   client.on(Events.InteractionCreate, async (interaction) => {
     if (!interaction.isChatInputCommand()) return;
     try {
-      if (interaction.commandName === "mvm") await handleMvm(interaction, monitor);
+      if (interaction.commandName === "mvm") await handleMvm(interaction, monitor, db, lastPublicMvm);
       else if (interaction.commandName === "setup") await handleSetup(interaction, db);
     } catch (error) {
       log(`[discord] /${interaction.commandName} failed: ${error}`);

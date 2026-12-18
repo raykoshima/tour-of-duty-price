@@ -9,7 +9,8 @@ const FOOTER = { text: "tour-of-duty-price" };
 
 const showPrice = (price: Price | null) => (price ? formatPrice(price) : "Not listed");
 const showStock = (stock: number | null) => (stock === null ? "—" : stock.toLocaleString("en-US"));
-const relative = (ms: number) => `<t:${Math.floor(ms / 1000)}:R>`;
+/** Discord timestamp, shown in each reader's timezone as "20/04/2021, 16:20". */
+const at = (ms: number) => `<t:${Math.floor(ms / 1000)}:s>`;
 
 function priceField(before: Price | null, after: Price | null): string {
   const direction = priceDirection(before, after);
@@ -37,6 +38,7 @@ export function changeEmbed(change: Change): APIEmbed {
     author: { name: source.name, icon_url: source.logoUrl, url },
     title: item.name,
     url,
+    description: `Updated ${at(Date.now())}`,
     color: COLORS[overallDirection(change)],
     fields,
     thumbnail: { url: ITEM_IMAGE_URL },
@@ -58,8 +60,8 @@ export function latestPriceEmbeds(monitor: Monitor): APIEmbed[] {
         if (!observation) return { name: item.name, value: "No data yet", inline: true };
         const lines = [`[**${showPrice(observation.quote.price)}**](${source.itemUrl(item)})`];
         if (source.tracksStock) lines.push(`Stock: ${showStock(observation.quote.stock)}`);
-        lines.push(`Changed ${relative(observation.since)}`);
-        if (observation.checkedAt) lines.push(`Checked ${relative(observation.checkedAt)}`);
+        lines.push(`Changed ${at(observation.since)}`);
+        if (observation.checkedAt) lines.push(`Checked ${at(observation.checkedAt)}`);
         return { name: item.name, value: lines.join("\n"), inline: true };
       }),
     };
