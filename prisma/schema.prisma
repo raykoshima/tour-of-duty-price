@@ -46,3 +46,11 @@ model Credential {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+/// When each platform may be checked next, so a restart doesn't re-check early
+/// and spend a rate limit (STN allows 20 requests per hour).
+model SourceState {
+  source     String   @id
+  nextPollAt DateTime
+  updatedAt  DateTime @updatedAt
+}

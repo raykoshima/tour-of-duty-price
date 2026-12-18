@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Change } from "./changes.ts";
-import type { QuoteStore, StoredQuote } from "./db.ts";
+import type { MonitorStore, StoredQuote } from "./db.ts";
 import { ITEMS, type ItemId } from "./items.ts";
 import { Monitor } from "./monitor.ts";
 import type { Quote } from "./price.ts";
@@ -8,7 +8,7 @@ import type { Source } from "./sources/source.ts";
 
 const usd = (cents: number, stock: number): Quote => ({ price: { currency: "usd", cents }, stock });
 
-function fakeSource(quote: Quote): Source {
+function fakeSource(quote: Quote, onFetch: () => void = () => {}): Source {
   return {
     id: "fake",
     name: "Fake",
@@ -16,13 +16,17 @@ function fakeSource(quote: Quote): Source {
     tracksStock: true,
     intervalMs: 1_000_000,
     itemUrl: () => "",
-    fetchQuotes: async () => new Map(ITEMS.map((item) => [item.id, quote] as [ItemId, Quote])),
+    fetchQuotes: async () => {
+      onFetch();
+      return new Map(ITEMS.map((item) => [item.id, quote] as [ItemId, Quote]));
+    },
   };
 }
 
-function memoryStore(initial: Quote | null, failSaves = false) {
+function memoryStore(initial: Quote | null, failSaves = false, nextPoll?: Date) {
   const saved: Quote[] = [];
-  const store: QuoteStore = {
+  const nextPolls = new Map<string, Date>(nextPoll ? [["fake", nextPoll]] : []);
+  const store: MonitorStore = {
     async latest() {
       if (!initial) return new Map();
       const items = new Map<ItemId, StoredQuote>(
@@ -34,11 +38,15 @@ function memoryStore(initial: Quote | null, failSaves = false) {
       if (failSaves) throw new Error("db down");
       saved.push(quote);
     },
+    nextPolls: async () => new Map(nextPolls),
+    async saveNextPoll(sourceId, at) {
+      nextPolls.set(sourceId, at);
+    },
   };
-  return { store, saved };
+  return { store, saved, nextPolls };
 }
 
-async function firstPoll(source: Source, store: QuoteStore) {
+async function firstPoll(source: Source, store: MonitorStore) {
   const notified: Change[] = [];
   const monitor = new Monitor([source], store, async (changes) => void notified.push(...changes));
   await monitor.start();
@@ -73,4 +81,18 @@ test("a failed save keeps the old baseline so the change is not lost", async () 
   const { monitor, notified } = await firstPoll(fakeSource(usd(80, 5)), store);
   expect(notified).toHaveLength(0);
   expect(monitor.observation("fake", "craftable")?.quote).toEqual(usd(83, 5));
+});
+
+test("a restart waits for the stored next check instead of polling at once", async () => {
+  let fetches = 0;
+  const { store } = memoryStore(usd(80, 5), false, new Date(Date.now() + 60_000));
+  await firstPoll(fakeSource(usd(80, 5), () => fetches++), store);
+  expect(fetches).toBe(0);
+});
+
+test("each check stores when the next one is due", async () => {
+  const { store, nextPolls } = memoryStore(null);
+  const before = Date.now();
+  await firstPoll(fakeSource(usd(80, 5)), store);
+  expect(nextPolls.get("fake")!.getTime()).toBeGreaterThanOrEqual(before + 1_000_000);
 });

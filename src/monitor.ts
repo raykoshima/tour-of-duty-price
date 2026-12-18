@@ -1,5 +1,5 @@
 import { isChanged, type Change } from "./changes.ts";
-import type { QuoteStore } from "./db.ts";
+import type { MonitorStore } from "./db.ts";
 import { RateLimitedError } from "./http.ts";
 import { ITEMS, type ItemId } from "./items.ts";
 import { log } from "./log.ts";
@@ -19,10 +19,15 @@ export interface SourceStatus {
   lastError: string | null;
 }
 
+/** Longest wait honoured for a stored next-poll time, in case the clock or config moved. */
+const MAX_RESUME_WAIT_MS = 60 * 60 * 1000;
+
 /**
  * Polls each source on its own interval and reports changes against the last recorded quote.
  * The baseline comes from the store, so changes made while the service was down are reported
- * on the first poll. A pair with no record yet is recorded silently.
+ * on the first poll. A pair with no record yet is recorded silently. Each source's next poll
+ * time is stored too, so a restart waits out the interval or a rate-limit backoff instead of
+ * polling straight away.
  */
 export class Monitor {
   private readonly observations = new Map<string, Map<ItemId, Observation>>();
@@ -30,7 +35,7 @@ export class Monitor {
 
   constructor(
     readonly sources: Source[],
-    private readonly store: QuoteStore,
+    private readonly store: MonitorStore,
     private readonly onChanges: (changes: Change[]) => Promise<void>,
   ) {
     for (const source of sources) {
@@ -48,7 +53,12 @@ export class Monitor {
         seen.set(itemId, { quote, since: observedAt.getTime(), checkedAt: null });
       }
     }
-    for (const source of this.sources) void this.loop(source);
+    const nextPolls = await this.store.nextPolls();
+    for (const source of this.sources) {
+      const wait = Math.min((nextPolls.get(source.id)?.getTime() ?? 0) - Date.now(), MAX_RESUME_WAIT_MS);
+      if (wait > 0) log(`[${source.id}] next check in ${Math.ceil(wait / 1000)}s, as scheduled before the restart`);
+      void this.loop(source, Math.max(wait, 0));
+    }
   }
 
   observation(sourceId: string, itemId: ItemId): Observation | undefined {
@@ -59,8 +69,15 @@ export class Monitor {
     return this.statuses.get(sourceId);
   }
 
-  private async loop(source: Source): Promise<never> {
-    for (;;) await Bun.sleep(await this.poll(source));
+  private async loop(source: Source, firstWaitMs: number): Promise<never> {
+    await Bun.sleep(firstWaitMs);
+    for (;;) {
+      const delay = await this.poll(source);
+      await this.store
+        .saveNextPoll(source.id, new Date(Date.now() + delay))
+        .catch((error) => log(`[${source.id}] saving next check time failed: ${error}`));
+      await Bun.sleep(delay);
+    }
   }
 
   /** One poll; returns how long to wait before the next. */

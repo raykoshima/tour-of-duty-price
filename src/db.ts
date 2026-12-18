@@ -12,10 +12,12 @@ export interface StoredQuote {
   observedAt: Date;
 }
 
-/** Where the monitor keeps price history and reads its baseline after a restart. */
-export interface QuoteStore {
+/** What the monitor keeps across restarts: price history, its baseline, and when each source is due. */
+export interface MonitorStore {
   latest(): Promise<Map<string, Map<ItemId, StoredQuote>>>;
   save(sourceId: string, itemId: ItemId, quote: Quote, observedAt: Date): Promise<void>;
+  nextPolls(): Promise<Map<string, Date>>;
+  saveNextPoll(sourceId: string, at: Date): Promise<void>;
 }
 
 function toPrice(record: PriceRecord): Price | null {
@@ -26,7 +28,7 @@ function toPrice(record: PriceRecord): Price | null {
   return null;
 }
 
-export function createQuoteStore(db: Db): QuoteStore {
+export function createMonitorStore(db: Db): MonitorStore {
   return {
     async latest() {
       const records = await db.priceRecord.findMany({
@@ -57,6 +59,13 @@ export function createQuoteStore(db: Db): QuoteStore {
           observedAt,
         },
       });
+    },
+    async nextPolls() {
+      const states = await db.sourceState.findMany();
+      return new Map(states.map((state) => [state.source, state.nextPollAt]));
+    },
+    async saveNextPoll(source, nextPollAt) {
+      await db.sourceState.upsert({ where: { source }, create: { source, nextPollAt }, update: { nextPollAt } });
     },
   };
 }

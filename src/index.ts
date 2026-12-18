@@ -1,7 +1,7 @@
 import { createApi } from "./api.ts";
 import { startBot, type Bot } from "./bot.ts";
 import { API_PORT, loadConfig } from "./config.ts";
-import { createDb, createQuoteStore, createTokenStore } from "./db.ts";
+import { createDb, createMonitorStore, createTokenStore } from "./db.ts";
 import { changeEmbed } from "./embeds.ts";
 import { log } from "./log.ts";
 import { Monitor } from "./monitor.ts";
@@ -28,7 +28,7 @@ const sources: Source[] = [
 if (sources.length === 0) throw new Error("Every platform is disabled; enable at least one *_ENABLED");
 
 let bot: Bot | null = null;
-const monitor = new Monitor(sources, createQuoteStore(db), async (changes) => {
+const monitor = new Monitor(sources, createMonitorStore(db), async (changes) => {
   await bot?.notify(changes.map(changeEmbed));
 });
 
