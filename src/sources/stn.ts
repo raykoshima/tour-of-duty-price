@@ -19,6 +19,7 @@ export function createStnSource(intervalMs: number): Source {
     id: "stn",
     name: "STN Trading",
     logoUrl: faviconUrl("stntrading.eu"),
+    tracksPrice: true,
     tracksStock: true,
     intervalMs,
     itemUrl: (item) => pageUrl(item.name),

@@ -63,6 +63,7 @@ export function createManncoSource(apiKey: string, intervalMs: number, tokens: T
     id: "mannco",
     name: "Mannco.store",
     logoUrl: faviconUrl("mannco.store"),
+    tracksPrice: true,
     tracksStock: true,
     intervalMs,
     itemUrl: (item) => `https://mannco.store/item/${MANNCO_ITEMS[item.id].slug}`,

@@ -15,6 +15,7 @@ export function createBptfSource(accessToken: string, intervalMs: number): Sourc
     id: "bptf",
     name: "backpack.tf",
     logoUrl: faviconUrl("backpack.tf"),
+    tracksPrice: true,
     tracksStock: false,
     intervalMs,
     itemUrl: (item) =>

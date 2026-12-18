@@ -32,7 +32,8 @@ function stockField(before: number | null, after: number | null): string {
 export function changeEmbed(change: Change): APIEmbed {
   const { source, item, before, after } = change;
   const url = source.itemUrl(item);
-  const fields = [{ name: "Price", value: priceField(before.price, after.price), inline: true }];
+  const fields = [];
+  if (source.tracksPrice) fields.push({ name: "Price", value: priceField(before.price, after.price), inline: true });
   if (source.tracksStock) fields.push({ name: "Stock", value: stockField(before.stock, after.stock), inline: true });
   return {
     author: { name: source.name, icon_url: source.logoUrl, url },
@@ -58,10 +59,12 @@ export function latestPriceEmbeds(monitor: Monitor): APIEmbed[] {
       fields: ITEMS.map((item) => {
         const observation = monitor.observation(source.id, item.id);
         if (!observation) return { name: item.name, value: "No data yet", inline: true };
-        const lines = [`[**${showPrice(observation.quote.price)}**](${source.itemUrl(item)})`];
+        const url = source.itemUrl(item);
+        const lines = source.tracksPrice ? [`[**${showPrice(observation.quote.price)}**](${url})`] : [];
         if (source.tracksStock) {
           const { stock } = observation.quote;
-          lines.push(`Stock: ${showStock(stock)}${stock === null ? "" : stock > 0 ? " :green_circle:" : " :red_circle:"}`);
+          const count = source.tracksPrice ? `Stock: ${showStock(stock)}` : `[**Stock: ${showStock(stock)}**](${url})`;
+          lines.push(`${count}${stock === null ? "" : stock > 0 ? " :green_circle:" : " :red_circle:"}`);
         }
         lines.push(`Changed ${at(observation.since)}`);
         if (observation.checkedAt) lines.push(`Checked ${at(observation.checkedAt)}`);

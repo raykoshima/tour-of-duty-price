@@ -15,6 +15,7 @@ export interface Config {
   merchant: Platform;
   quicksell: Platform;
   chuni: Platform;
+  zell: Platform;
 }
 
 function env(name: string): string | undefined {
@@ -61,6 +62,7 @@ export function loadConfig(): Config {
   const merchant = platform("MERCHANT", 10, 5); // one request covers both tickets
   const quicksell = platform("QUICKSELL", 10, 5); // one request covers both tickets
   const chuni = platform("CHUNI", 10, 5); // one request covers both tickets
+  const zell = platform("ZELL", 300, 60); // Steam limits inventory requests hard; one per 2,000 items held
 
   return {
     databaseUrl,
@@ -71,5 +73,6 @@ export function loadConfig(): Config {
     merchant,
     quicksell,
     chuni,
+    zell,
   };
 }

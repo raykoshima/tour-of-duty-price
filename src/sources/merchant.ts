@@ -31,6 +31,7 @@ export function createMerchantSource(intervalMs: number): Source {
     id: "merchant",
     name: "Merchant.tf",
     logoUrl: faviconUrl("merchant.tf"),
+    tracksPrice: true,
     tracksStock: true,
     intervalMs,
     itemUrl: (item) => `https://merchant.tf/trade/${SLUGS[item.id]}`,

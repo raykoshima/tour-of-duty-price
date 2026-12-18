@@ -6,6 +6,8 @@ export interface Source {
   name: string;
   /** Small square icon shown next to the platform name in Discord. */
   logoUrl: string;
+  /** False for a personal inventory: it holds tickets but offers no price. */
+  tracksPrice: boolean;
   /** False for backpack.tf: its classifieds have no single stock number. */
   tracksStock: boolean;
   intervalMs: number;

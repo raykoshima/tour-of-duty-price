@@ -1,0 +1,134 @@
+import { getJson, request } from "../http.ts";
+import { ITEMS, type ItemId } from "../items.ts";
+import { log } from "../log.ts";
+import type { Quote } from "../price.ts";
+import { faviconUrl, type Source } from "./source.ts";
+
+const TF2_APP_ID = 440;
+/** The largest page the community inventory endpoint serves. */
+const PAGE_SIZE = 2000;
+const MAX_PAGES = 30;
+const AVATAR_REFRESH_MS = 24 * 60 * 60 * 1000;
+/** Both tickets share this name on Steam; only the crafting note tells them apart. */
+const TICKET_NAME = "Tour of Duty Ticket";
+const NOT_CRAFTABLE = /not (?:usable|useable) in crafting|non[- ]craftable|cannot be used in crafting/i;
+const HEADERS = { Accept: "application/json, text/xml;q=0.8", "Accept-Language": "en-US,en;q=0.9" };
+
+interface Asset {
+  assetid: string;
+  classid: string;
+  instanceid?: string;
+  amount?: string;
+}
+
+interface Description {
+  classid: string;
+  instanceid?: string;
+  market_hash_name?: string;
+  name?: string;
+  /** 1 when the item can be traded right now; 0 while untradable or on a trade hold. */
+  tradable?: number;
+  descriptions?: { value: string }[];
+}
+
+export interface InventoryPage {
+  success?: boolean | number;
+  assets?: Asset[];
+  descriptions?: Description[];
+  more_items?: number;
+  last_assetid?: string;
+}
+
+const descriptionKey = (entry: { classid: string; instanceid?: string }) => `${entry.classid}:${entry.instanceid || "0"}`;
+
+/** Counts the tradable tickets in a whole inventory, split into craftable and non-craftable. */
+export function countTradableTickets(pages: InventoryPage[]): Map<ItemId, number> {
+  const descriptions = new Map<string, Description>();
+  const assets = new Map<string, Asset>();
+  for (const page of pages) {
+    for (const description of page.descriptions ?? []) descriptions.set(descriptionKey(description), description);
+    for (const asset of page.assets ?? []) assets.set(asset.assetid, asset);
+  }
+  const counts = new Map<ItemId, number>(ITEMS.map((item) => [item.id, 0]));
+  for (const asset of assets.values()) {
+    const description = descriptions.get(descriptionKey(asset));
+    if (!description) throw new Error("steam inventory: an item has no description");
+    if ((description.market_hash_name || description.name) !== TICKET_NAME || description.tradable !== 1) continue;
+    const notes = (description.descriptions ?? []).map((line) => line.value).join("\n");
+    const id: ItemId = NOT_CRAFTABLE.test(notes) ? "non-craftable" : "craftable";
+    counts.set(id, counts.get(id)! + (Number(asset.amount) || 1));
+  }
+  return counts;
+}
+
+/** The full-size avatar from a profile's `?xml=1` page, or null when it has none. */
+export function parseAvatarUrl(xml: string): string | null {
+  const url = xml.match(/<avatarFull>\s*(?:<!\[CDATA\[)?\s*(https:\/\/[^\s<\]]+)/)?.[1];
+  return url && /^https:\/\/[\w.-]+\.(?:steamstatic\.com|akamaihd\.net)\//.test(url) ? url : null;
+}
+
+/**
+ * A person's public Steam inventory as a stock-only platform: how many tradable tickets they hold.
+ * The platform's logo is the account's profile picture, re-read once a day.
+ */
+export function createSteamInventorySource(options: {
+  id: string;
+  name: string;
+  steamId: string;
+  intervalMs: number;
+}): Source {
+  const { id, name, steamId, intervalMs } = options;
+  const profileUrl = `https://steamcommunity.com/profiles/${steamId}`;
+  let avatar: string | null = null;
+  let avatarCheckedAt = 0;
+
+  async function refreshAvatar() {
+    if (Date.now() - avatarCheckedAt < AVATAR_REFRESH_MS) return;
+    avatarCheckedAt = Date.now();
+    try {
+      const response = await request(`${id} profile`, `${profileUrl}/?xml=1`, { headers: HEADERS });
+      avatar = parseAvatarUrl(await response.text()) ?? avatar;
+    } catch (error) {
+      // The picture is decoration: keep the old one and still count the tickets.
+      log(`[${id}] profile picture not updated: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+
+  return {
+    id,
+    name,
+    get logoUrl() {
+      return avatar ?? faviconUrl("steamcommunity.com");
+    },
+    tracksPrice: false,
+    tracksStock: true,
+    intervalMs,
+    itemUrl: () => `${profileUrl}/inventory/#${TF2_APP_ID}`,
+    async fetchQuotes() {
+      await refreshAvatar();
+      const pages: InventoryPage[] = [];
+      let cursor = "";
+      for (;;) {
+        const query = new URLSearchParams({ l: "english", count: String(PAGE_SIZE) });
+        if (cursor) query.set("start_assetid", cursor);
+        const page = await getJson<InventoryPage | null>(
+          `${id} inventory`,
+          `https://steamcommunity.com/inventory/${steamId}/${TF2_APP_ID}/2?${query}`,
+          { headers: HEADERS },
+        );
+        if (!page || (page.success !== 1 && page.success !== true)) {
+          throw new Error(`${id} inventory: Steam could not load it; it may be private`);
+        }
+        pages.push(page);
+        if (!page.more_items) break;
+        if (!page.last_assetid || page.last_assetid === cursor || pages.length >= MAX_PAGES) {
+          throw new Error(`${id} inventory: pagination stopped before the end`);
+        }
+        cursor = page.last_assetid;
+      }
+      const quotes = new Map<ItemId, Quote>();
+      for (const [itemId, stock] of countTradableTickets(pages)) quotes.set(itemId, { price: null, stock });
+      return quotes;
+    },
+  };
+}

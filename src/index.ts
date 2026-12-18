@@ -11,6 +11,7 @@ import { createManncoSource } from "./sources/mannco.ts";
 import { createMerchantSource } from "./sources/merchant.ts";
 import { createQuicksellSource } from "./sources/quicksell.ts";
 import type { Source } from "./sources/source.ts";
+import { createSteamInventorySource } from "./sources/steam-inventory.ts";
 import { createStnSource } from "./sources/stn.ts";
 
 const config = loadConfig();
@@ -24,6 +25,14 @@ const sources: Source[] = [
   config.merchant.enabled && createMerchantSource(config.merchant.intervalMs),
   config.quicksell.enabled && createQuicksellSource(config.quicksell.intervalMs),
   config.chuni.enabled && createChuniSource(config.chuni.intervalMs),
+  config.zell.enabled &&
+    createSteamInventorySource({
+      id: "zell",
+      name: "คลัง zell",
+      // steamcommunity.com/id/zell_3. The numeric id keeps working if the custom URL changes.
+      steamId: "76561198373959881",
+      intervalMs: config.zell.intervalMs,
+    }),
 ].filter((source): source is Source => source !== false);
 if (sources.length === 0) throw new Error("Every platform is disabled; enable at least one *_ENABLED");
 

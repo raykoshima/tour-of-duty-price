@@ -17,6 +17,7 @@ export function createChuniSource(intervalMs: number): Source {
     name: "Chuni (tf2.chuni.ai)",
     // Chuni is made by CelestiAI, whose logo is the shop's brand mark.
     logoUrl: faviconUrl("celestiai.co"),
+    tracksPrice: true,
     tracksStock: true,
     intervalMs,
     itemUrl: () => "https://tf2.chuni.ai/",

@@ -13,6 +13,7 @@ function fakeSource(quote: Quote, onFetch: () => void = () => {}): Source {
     id: "fake",
     name: "Fake",
     logoUrl: "",
+    tracksPrice: true,
     tracksStock: true,
     intervalMs: 1_000_000,
     itemUrl: () => "",

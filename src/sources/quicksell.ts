@@ -52,6 +52,7 @@ export function createQuicksellSource(intervalMs: number): Source {
     id: "quicksell",
     name: "Quicksell.store",
     logoUrl: faviconUrl("quicksell.store"),
+    tracksPrice: true,
     tracksStock: true,
     intervalMs,
     itemUrl: () => "https://quicksell.store/trade",
