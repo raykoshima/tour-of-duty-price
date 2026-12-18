@@ -59,7 +59,10 @@ export function latestPriceEmbeds(monitor: Monitor): APIEmbed[] {
         const observation = monitor.observation(source.id, item.id);
         if (!observation) return { name: item.name, value: "No data yet", inline: true };
         const lines = [`[**${showPrice(observation.quote.price)}**](${source.itemUrl(item)})`];
-        if (source.tracksStock) lines.push(`Stock: ${showStock(observation.quote.stock)}`);
+        if (source.tracksStock) {
+          const { stock } = observation.quote;
+          lines.push(`Stock: ${showStock(stock)}${stock === null ? "" : stock > 0 ? " :green_circle:" : " :red_circle:"}`);
+        }
         lines.push(`Changed ${at(observation.since)}`);
         if (observation.checkedAt) lines.push(`Checked ${at(observation.checkedAt)}`);
         return { name: item.name, value: lines.join("\n"), inline: true };
