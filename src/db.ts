@@ -83,3 +83,18 @@ export function createTokenStore(db: Db, name: string): TokenStore {
     },
   };
 }
+
+/**
+ * Deletes price history older than `days`, except the newest record per (source, item):
+ * that record is the baseline the monitor compares against after a restart.
+ * Returns how many rows were deleted.
+ */
+export function pruneHistory(db: Db, days: number): Promise<number> {
+  return db.$executeRaw`
+    DELETE FROM "PriceRecord"
+    WHERE "observedAt" < now() - make_interval(days => ${days}::int)
+      AND id NOT IN (
+        SELECT DISTINCT ON (source, item) id FROM "PriceRecord"
+        ORDER BY source, item, "observedAt" DESC
+      )`;
+}

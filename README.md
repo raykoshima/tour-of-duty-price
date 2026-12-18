@@ -74,7 +74,8 @@ Mannco.store limits logins tightly. The bot logs in once, stores the token in th
 
 | Table | Contents |
 |---|---|
-| `PriceRecord` | One row each time a platform's price or stock for a ticket changes. The first row per platform and ticket is its baseline. |
+| `PriceRecord` | One row each time a platform's price or stock for a ticket changes. Rows older than 30 days are deleted every 6 hours, except the newest row per platform and ticket, which is the baseline. |
+| `SourceState` | When each platform may be checked next, so a restart doesn't check early and spend a rate limit. |
 | `GuildSettings` | The update channel each server chose with `/setup`. |
 | `Credential` | The stored Mannco.store login token. |
 

@@ -1,7 +1,7 @@
 import { createApi } from "./api.ts";
 import { startBot, type Bot } from "./bot.ts";
 import { API_PORT, loadConfig } from "./config.ts";
-import { createDb, createMonitorStore, createTokenStore } from "./db.ts";
+import { createDb, createMonitorStore, createTokenStore, pruneHistory } from "./db.ts";
 import { changeEmbed } from "./embeds.ts";
 import { log } from "./log.ts";
 import { Monitor } from "./monitor.ts";
@@ -36,6 +36,19 @@ if (config.discordBotToken) bot = await startBot(config.discordBotToken, db, mon
 else log("DISCORD_BOT_TOKEN not set: changes are only recorded and logged");
 
 await monitor.start();
+
+const HISTORY_DAYS = 30;
+const PRUNE_EVERY_MS = 6 * 60 * 60 * 1000;
+async function prune() {
+  try {
+    const deleted = await pruneHistory(db, HISTORY_DAYS);
+    if (deleted > 0) log(`[db] deleted ${deleted} price record(s) older than ${HISTORY_DAYS} days`);
+  } catch (error) {
+    log(`[db] pruning price history failed: ${error}`);
+  }
+}
+await prune();
+setInterval(prune, PRUNE_EVERY_MS);
 createApi(monitor).listen(API_PORT);
 log(`Monitoring ${sources.map((s) => `${s.id} every ${s.intervalMs / 1000}s`).join(", ")} · internal API on :${API_PORT}`);
 
