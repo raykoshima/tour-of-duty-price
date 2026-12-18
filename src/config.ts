@@ -14,6 +14,7 @@ export interface Config {
   mannco: Platform & { apiKey: string };
   stn: Platform;
   merchant: Platform;
+  quicksell: Platform;
   notifyOnStart: boolean;
 }
 
@@ -61,6 +62,7 @@ export function loadConfig(): Config {
   const mannco = platform("MANNCO", 10, 5); // 60 listing requests per minute
   const stn = platform("STN", 400, 360); // 20 requests per hour per IP
   const merchant = platform("MERCHANT", 10, 5); // one request covers both tickets
+  const quicksell = platform("QUICKSELL", 10, 5); // one request covers both tickets
 
   return {
     webhookUrls,
@@ -68,6 +70,7 @@ export function loadConfig(): Config {
     mannco: { ...mannco, apiKey: secret("MANNCO_API_KEY", mannco) },
     stn,
     merchant,
+    quicksell,
     notifyOnStart: bool("NOTIFY_ON_START", true),
   };
 }
