@@ -1,0 +1,12 @@
+services:
+  tour-of-duty-price:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    # No published ports: the service only reaches out (sites and Discord).
+    # Read its API with: docker compose exec tour-of-duty-price bun -e "console.log(await (await fetch('http://localhost:3000/prices')).text())"
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
