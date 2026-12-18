@@ -14,7 +14,7 @@ A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ti
 
 | Command | Who | What it does |
 |---|---|---|
-| `/setup channel:` | Members with **Manage Server** | Sets the channel that receives price and stock changes in this server. Run it again to change the channel. |
+| `/setup channel:` | Members with **Manage Channels** | Sets the channel that receives price and stock changes in this server. Run it again to change the channel. |
 | `/mvm` | Everyone | Shows the latest recorded price and stock of both tickets on every platform. It reads the database and never requests the platforms, so it is instant and can't hit a rate limit. |
 
 Each change message shows the platform with its logo, the ticket, and separate **Price** and **Stock** fields. It is green when the ticket got cheaper, or when stock rose at the same price. It is red when the ticket got more expensive or stock fell.

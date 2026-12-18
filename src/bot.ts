@@ -30,7 +30,7 @@ const COMMANDS = [
   new SlashCommandBuilder()
     .setName("setup")
     .setDescription("Choose the channel for Tour of Duty Ticket price updates")
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .setContexts(InteractionContextType.Guild)
     .addChannelOption((option) =>
       option
@@ -56,9 +56,10 @@ async function handleSetup(interaction: ChatInputCommandInteraction, db: Db) {
     await interaction.reply({ content: "Use /setup inside a server.", flags: MessageFlags.Ephemeral });
     return;
   }
-  // Discord hides the command from members without Manage Server, but server owners can override that.
-  if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
-    await interaction.reply({ content: "Only members with **Manage Server** can use /setup.", flags: MessageFlags.Ephemeral });
+  // Discord hides the command from members without Manage Channels, but server owners can override that,
+  // so check the member's server-wide permissions (Administrator includes it).
+  if (!interaction.member.permissions.has(PermissionFlagsBits.ManageChannels)) {
+    await interaction.reply({ content: "Only members with **Manage Channels** can use /setup.", flags: MessageFlags.Ephemeral });
     return;
   }
   const channel = interaction.options.getChannel("channel", true, [...UPDATE_CHANNEL_TYPES]);
