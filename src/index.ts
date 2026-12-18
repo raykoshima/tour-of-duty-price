@@ -1,5 +1,5 @@
 import { createApi } from "./api.ts";
-import { loadConfig } from "./config.ts";
+import { API_PORT, loadConfig } from "./config.ts";
 import { changeEmbed, sendToWebhooks, summaryEmbeds } from "./discord.ts";
 import { Monitor } from "./monitor.ts";
 import { createBptfSource } from "./sources/bptf.ts";
@@ -10,20 +10,23 @@ import { createStnSource } from "./sources/stn.ts";
 
 const config = loadConfig();
 
-const sources: Source[] = [];
-if (config.bptfAccessToken) sources.push(createBptfSource(config.bptfAccessToken, config.pollIntervalMs));
-else console.warn("BPTF_ACCESS_TOKEN not set: backpack.tf disabled");
-if (config.manncoApiKey) sources.push(createManncoSource(config.manncoApiKey, config.pollIntervalMs));
-else console.warn("MANNCO_API_KEY not set: Mannco.store disabled");
-sources.push(createStnSource(config.stnPollIntervalMs), createMerchantSource(config.pollIntervalMs));
+const sources: Source[] = [
+  config.bptf.enabled && createBptfSource(config.bptf.accessToken, config.bptf.intervalMs),
+  config.mannco.enabled && createManncoSource(config.mannco.apiKey, config.mannco.intervalMs),
+  config.stn.enabled && createStnSource(config.stn.intervalMs),
+  config.merchant.enabled && createMerchantSource(config.merchant.intervalMs),
+].filter((source): source is Source => source !== false);
 
+if (sources.length === 0) throw new Error("Every platform is disabled; enable at least one *_ENABLED");
 if (config.webhookUrls.length === 0) console.warn("DISCORD_WEBHOOK_URLS not set: changes are only logged");
 
 const monitor = new Monitor(sources, (changes) => sendToWebhooks(config.webhookUrls, changes.map(changeEmbed)));
 const firstRound = monitor.start();
 
-createApi(monitor).listen(config.port);
-console.log(`API listening on :${config.port} · sources: ${sources.map((s) => s.id).join(", ")}`);
+createApi(monitor).listen(API_PORT);
+console.log(
+  `Monitoring ${sources.map((s) => `${s.id} every ${s.intervalMs / 1000}s`).join(", ")} · internal API on :${API_PORT}`,
+);
 
 if (config.notifyOnStart) {
   firstRound

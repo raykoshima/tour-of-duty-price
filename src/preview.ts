@@ -9,8 +9,8 @@ const config = loadConfig();
 if (config.webhookUrls.length === 0) throw new Error("Set DISCORD_WEBHOOK_URLS first");
 
 const [craftable, nonCraftable] = ITEMS;
-const merchant = createMerchantSource(config.pollIntervalMs);
-const stn = createStnSource(config.stnPollIntervalMs);
+const merchant = createMerchantSource(config.merchant.intervalMs);
+const stn = createStnSource(config.stn.intervalMs);
 
 const samples = [
   changeEmbed({
