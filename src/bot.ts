@@ -1,4 +1,5 @@
 import {
+  ActivityType,
   ChannelType,
   Client,
   Events,
@@ -118,7 +119,10 @@ async function handleSetup(interaction: ChatInputCommandInteraction, db: Db) {
 }
 
 export async function startBot(token: string, db: Db, monitor: Monitor): Promise<Bot> {
-  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  const client = new Client({
+    intents: [GatewayIntentBits.Guilds],
+    presence: { activities: [{ type: ActivityType.Custom, name: "Custom Status", state: "use /mvm to see current price" }] },
+  });
   const lastPublicMvm = new Map<string, number>();
 
   client.once(Events.ClientReady, async (ready) => {
