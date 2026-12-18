@@ -1,7 +1,7 @@
 import { getJson } from "../http.ts";
 import { ITEMS, type ItemId } from "../items.ts";
 import type { Quote } from "../price.ts";
-import type { Source } from "./source.ts";
+import { faviconUrl, type Source } from "./source.ts";
 
 interface Listing {
   intent: "buy" | "sell";
@@ -14,6 +14,7 @@ export function createBptfSource(accessToken: string, intervalMs: number): Sourc
   return {
     id: "bptf",
     name: "backpack.tf",
+    logoUrl: faviconUrl("backpack.tf"),
     tracksStock: false,
     intervalMs,
     itemUrl: (item) =>

@@ -1,14 +1,17 @@
 import { isChanged, type Change } from "./changes.ts";
+import type { QuoteStore } from "./db.ts";
 import { RateLimitedError } from "./http.ts";
 import { ITEMS, type ItemId } from "./items.ts";
+import { log } from "./log.ts";
 import type { Quote } from "./price.ts";
 import type { Source } from "./sources/source.ts";
 
 export interface Observation {
   quote: Quote;
-  /** When the quote last changed or was first seen. */
+  /** When this price and stock were first recorded. */
   since: number;
-  checkedAt: number;
+  /** Last successful check in this process; null for a baseline loaded from the database. */
+  checkedAt: number | null;
 }
 
 export interface SourceStatus {
@@ -16,11 +19,10 @@ export interface SourceStatus {
   lastError: string | null;
 }
 
-const log = (message: string) => console.log(`${new Date().toISOString()} ${message}`);
-
 /**
- * Polls each source on its own interval and reports changes against the last quote it saw.
- * The first quote per source is the baseline and reports nothing.
+ * Polls each source on its own interval and reports changes against the last recorded quote.
+ * The baseline comes from the store, so changes made while the service was down are reported
+ * on the first poll. A pair with no record yet is recorded silently.
  */
 export class Monitor {
   private readonly observations = new Map<string, Map<ItemId, Observation>>();
@@ -28,6 +30,7 @@ export class Monitor {
 
   constructor(
     readonly sources: Source[],
+    private readonly store: QuoteStore,
     private readonly onChanges: (changes: Change[]) => Promise<void>,
   ) {
     for (const source of sources) {
@@ -36,13 +39,16 @@ export class Monitor {
     }
   }
 
-  /** Starts every poll loop; resolves once each source has made its first attempt. */
-  start(): Promise<void> {
-    return Promise.all(
-      this.sources.map(
-        (source) => new Promise<void>((firstAttemptDone) => void this.loop(source, firstAttemptDone)),
-      ),
-    ).then(() => undefined);
+  async start(): Promise<void> {
+    const stored = await this.store.latest();
+    for (const [sourceId, items] of stored) {
+      const seen = this.observations.get(sourceId);
+      if (!seen) continue;
+      for (const [itemId, { quote, observedAt }] of items) {
+        seen.set(itemId, { quote, since: observedAt.getTime(), checkedAt: null });
+      }
+    }
+    for (const source of this.sources) void this.loop(source);
   }
 
   observation(sourceId: string, itemId: ItemId): Observation | undefined {
@@ -53,12 +59,8 @@ export class Monitor {
     return this.statuses.get(sourceId);
   }
 
-  private async loop(source: Source, firstAttemptDone: () => void): Promise<void> {
-    for (;;) {
-      const delay = await this.poll(source);
-      firstAttemptDone();
-      await Bun.sleep(delay);
-    }
+  private async loop(source: Source): Promise<never> {
+    for (;;) await Bun.sleep(await this.poll(source));
   }
 
   /** One poll; returns how long to wait before the next. */
@@ -77,7 +79,7 @@ export class Monitor {
     status.lastError = null;
     status.lastSuccessAt = Date.now();
 
-    const changes = this.record(source, quotes);
+    const changes = await this.record(source, quotes);
     if (changes.length > 0) {
       log(`[${source.id}] ${changes.length} change(s)`);
       await this.onChanges(changes).catch((error) => log(`[${source.id}] notify failed: ${error}`));
@@ -85,7 +87,7 @@ export class Monitor {
     return source.intervalMs;
   }
 
-  private record(source: Source, quotes: Map<ItemId, Quote>): Change[] {
+  private async record(source: Source, quotes: Map<ItemId, Quote>): Promise<Change[]> {
     const seen = this.observations.get(source.id)!;
     const now = Date.now();
     const changes: Change[] = [];
@@ -93,11 +95,19 @@ export class Monitor {
       const after = quotes.get(item.id);
       if (!after) continue;
       const previous = seen.get(item.id);
-      if (previous && isChanged(previous.quote, after)) {
-        changes.push({ source, item, before: previous.quote, after });
+      if (previous && !isChanged(previous.quote, after)) {
+        previous.checkedAt = now;
+        continue;
       }
-      const changed = !previous || isChanged(previous.quote, after);
-      seen.set(item.id, { quote: after, since: changed ? now : previous.since, checkedAt: now });
+      try {
+        await this.store.save(source.id, item.id, after, new Date(now));
+      } catch (error) {
+        // Keep the old baseline so the change is retried and announced on the next poll.
+        log(`[${source.id}] saving ${item.id} failed: ${error}`);
+        continue;
+      }
+      seen.set(item.id, { quote: after, since: now, checkedAt: now });
+      if (previous) changes.push({ source, item, before: previous.quote, after });
     }
     return changes;
   }

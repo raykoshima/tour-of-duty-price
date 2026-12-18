@@ -1,5 +1,3 @@
-const WEBHOOK_PATTERN = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
-
 /** The HTTP API is internal (healthcheck, `docker compose exec`), so the port is fixed. */
 export const API_PORT = 3000;
 
@@ -9,13 +7,13 @@ interface Platform {
 }
 
 export interface Config {
-  webhookUrls: string[];
+  databaseUrl: string;
+  discordBotToken: string | null;
   bptf: Platform & { accessToken: string };
   mannco: Platform & { apiKey: string };
   stn: Platform;
   merchant: Platform;
   quicksell: Platform;
-  notifyOnStart: boolean;
 }
 
 function env(name: string): string | undefined {
@@ -52,10 +50,8 @@ function secret(name: string, platform: Platform): string {
 }
 
 export function loadConfig(): Config {
-  const webhookUrls = (env("DISCORD_WEBHOOK_URLS") ?? "").split(/[\s,]+/).filter(Boolean);
-  webhookUrls.forEach((url, index) => {
-    if (!WEBHOOK_PATTERN.test(url)) throw new Error(`DISCORD_WEBHOOK_URLS entry #${index + 1} is not a Discord webhook URL`);
-  });
+  const databaseUrl = env("DATABASE_URL");
+  if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
   // Minimums follow each site's rate limit; every poll requests both tickets.
   const bptf = platform("BPTF", 30, 10); // short bursts only, Retry-After ~6s
@@ -65,12 +61,12 @@ export function loadConfig(): Config {
   const quicksell = platform("QUICKSELL", 10, 5); // one request covers both tickets
 
   return {
-    webhookUrls,
+    databaseUrl,
+    discordBotToken: env("DISCORD_BOT_TOKEN") ?? null,
     bptf: { ...bptf, accessToken: secret("BPTF_ACCESS_TOKEN", bptf) },
     mannco: { ...mannco, apiKey: secret("MANNCO_API_KEY", mannco) },
     stn,
     merchant,
     quicksell,
-    notifyOnStart: bool("NOTIFY_ON_START", true),
   };
 }

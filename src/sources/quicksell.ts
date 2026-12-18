@@ -1,7 +1,7 @@
 import { getJson } from "../http.ts";
 import { ITEMS, type ItemId } from "../items.ts";
 import type { Quote } from "../price.ts";
-import type { Source } from "./source.ts";
+import { faviconUrl, type Source } from "./source.ts";
 
 // Undocumented API behind quicksell.store/trade. The "ours" side lists what the site sells,
 // one entry per item, 80 per page; `loaded.ours` is the offset.
@@ -51,6 +51,7 @@ export function createQuicksellSource(intervalMs: number): Source {
   return {
     id: "quicksell",
     name: "Quicksell.store",
+    logoUrl: faviconUrl("quicksell.store"),
     tracksStock: true,
     intervalMs,
     itemUrl: () => "https://quicksell.store/trade",

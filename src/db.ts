@@ -1,0 +1,74 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient, type PriceRecord } from "./generated/prisma/client.ts";
+import type { ItemId } from "./items.ts";
+import type { Price, Quote } from "./price.ts";
+
+export type Db = PrismaClient;
+
+export const createDb = (url: string): Db => new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+
+export interface StoredQuote {
+  quote: Quote;
+  observedAt: Date;
+}
+
+/** Where the monitor keeps price history and reads its baseline after a restart. */
+export interface QuoteStore {
+  latest(): Promise<Map<string, Map<ItemId, StoredQuote>>>;
+  save(sourceId: string, itemId: ItemId, quote: Quote, observedAt: Date): Promise<void>;
+}
+
+function toPrice(record: PriceRecord): Price | null {
+  if (record.currency === "usd" && record.cents !== null) return { currency: "usd", cents: record.cents };
+  if (record.currency === "ref") return { currency: "ref", keys: record.keys ?? 0, metal: record.metal ?? 0 };
+  return null;
+}
+
+export function createQuoteStore(db: Db): QuoteStore {
+  return {
+    async latest() {
+      const records = await db.priceRecord.findMany({
+        distinct: ["source", "item"],
+        orderBy: [{ source: "asc" }, { item: "asc" }, { observedAt: "desc" }],
+      });
+      const bySource = new Map<string, Map<ItemId, StoredQuote>>();
+      for (const record of records) {
+        const items = bySource.get(record.source) ?? new Map<ItemId, StoredQuote>();
+        items.set(record.item as ItemId, {
+          quote: { price: toPrice(record), stock: record.stock },
+          observedAt: record.observedAt,
+        });
+        bySource.set(record.source, items);
+      }
+      return bySource;
+    },
+    async save(sourceId, itemId, { price, stock }, observedAt) {
+      await db.priceRecord.create({
+        data: {
+          source: sourceId,
+          item: itemId,
+          currency: price?.currency ?? null,
+          cents: price?.currency === "usd" ? price.cents : null,
+          keys: price?.currency === "ref" ? price.keys : null,
+          metal: price?.currency === "ref" ? price.metal : null,
+          stock,
+          observedAt,
+        },
+      });
+    },
+  };
+}
+
+export interface TokenStore {
+  load(): Promise<string | null>;
+  save(token: string): Promise<void>;
+}
+
+export function createTokenStore(db: Db, name: string): TokenStore {
+  return {
+    load: async () => (await db.credential.findUnique({ where: { name } }))?.value ?? null,
+    save: async (value) => {
+      await db.credential.upsert({ where: { name }, create: { name, value }, update: { value } });
+    },
+  };
+}

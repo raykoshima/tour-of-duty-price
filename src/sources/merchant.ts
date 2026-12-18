@@ -1,7 +1,7 @@
 import { getJson } from "../http.ts";
 import { ITEMS, type ItemId } from "../items.ts";
 import type { Quote } from "../price.ts";
-import type { Source } from "./source.ts";
+import { faviconUrl, type Source } from "./source.ts";
 
 // Undocumented API used by merchant.tf's own frontend. Every parameter must be present, even empty.
 const QUERY = new URLSearchParams({
@@ -30,6 +30,7 @@ export function createMerchantSource(intervalMs: number): Source {
   return {
     id: "merchant",
     name: "Merchant.tf",
+    logoUrl: faviconUrl("merchant.tf"),
     tracksStock: true,
     intervalMs,
     itemUrl: (item) => `https://merchant.tf/trade/${SLUGS[item.id]}`,

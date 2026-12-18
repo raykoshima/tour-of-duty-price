@@ -1,7 +1,9 @@
+import type { TokenStore } from "../db.ts";
 import { getJson, HttpError } from "../http.ts";
 import { ITEMS, type ItemId } from "../items.ts";
+import { log } from "../log.ts";
 import type { Quote } from "../price.ts";
-import type { Source } from "./source.ts";
+import { faviconUrl, type Source } from "./source.ts";
 
 const BASE_URL = "https://api.mannco.store";
 
@@ -15,9 +17,20 @@ interface Envelope<T> {
   content: T;
 }
 
-export function createManncoSource(apiKey: string, intervalMs: number): Source {
-  // The login endpoint is tightly rate limited, so one JWT is reused until the API rejects it.
-  let jwt: string | null = null;
+export function createManncoSource(apiKey: string, intervalMs: number, tokens: TokenStore): Source {
+  // The login endpoint is tightly rate limited, so one JWT is stored and reused across restarts
+  // until the API rejects it. undefined = not read from the store yet.
+  let jwt: string | null | undefined;
+
+  async function currentJwt(): Promise<string> {
+    if (jwt === undefined) jwt = await tokens.load();
+    if (!jwt) {
+      jwt = await login();
+      await tokens.save(jwt);
+      log("[mannco] logged in, token saved to the database");
+    }
+    return jwt;
+  }
 
   async function login(): Promise<string> {
     const body = await getJson<Envelope<{ jwt: string }>>("mannco login", `${BASE_URL}/user/login`, {
@@ -31,10 +44,10 @@ export function createManncoSource(apiKey: string, intervalMs: number): Source {
 
   async function call<T>(label: string, path: string): Promise<T> {
     for (let attempt = 0; ; attempt++) {
-      jwt ??= await login();
+      const token = await currentJwt();
       try {
         const body = await getJson<Envelope<T>>(label, `${BASE_URL}${path}`, {
-          headers: { Authorization: `Bearer ${jwt}` },
+          headers: { Authorization: `Bearer ${token}` },
         });
         if (body.err) throw new Error(`${label}: ${JSON.stringify(body.content).slice(0, 200)}`);
         return body.content;
@@ -49,6 +62,7 @@ export function createManncoSource(apiKey: string, intervalMs: number): Source {
   return {
     id: "mannco",
     name: "Mannco.store",
+    logoUrl: faviconUrl("mannco.store"),
     tracksStock: true,
     intervalMs,
     itemUrl: (item) => `https://mannco.store/item/${MANNCO_ITEMS[item.id].slug}`,

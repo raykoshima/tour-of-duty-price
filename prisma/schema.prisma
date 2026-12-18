@@ -1,0 +1,47 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Currency {
+  usd
+  ref
+}
+
+/// One row each time a platform's cheapest price or stock for a ticket changes.
+/// The first row for a (source, item) pair is its baseline. A null currency means not listed.
+model PriceRecord {
+  id         Int       @id @default(autoincrement())
+  source     String
+  item       String
+  currency   Currency?
+  /// USD price in cents.
+  cents      Int?
+  /// Ref price: keys plus refined metal.
+  keys       Int?
+  metal      Float?
+  /// Null for platforms without stock (backpack.tf).
+  stock      Int?
+  observedAt DateTime  @default(now())
+
+  @@index([source, item, observedAt(sort: Desc)])
+}
+
+/// The channel each Discord server picked with /setup.
+model GuildSettings {
+  guildId   String   @id
+  channelId String
+  updatedAt DateTime @updatedAt
+}
+
+/// Tokens that must survive restarts, such as the Mannco.store JWT.
+model Credential {
+  name      String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

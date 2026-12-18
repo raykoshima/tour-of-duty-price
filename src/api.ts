@@ -18,7 +18,7 @@ function itemView(monitor: Monitor, item: Item) {
         price: price && { ...price, display: formatPrice(price) },
         stock: source.tracksStock ? (observation?.quote.stock ?? null) : undefined,
         changedAt: observation ? new Date(observation.since).toISOString() : null,
-        checkedAt: observation ? new Date(observation.checkedAt).toISOString() : null,
+        checkedAt: observation?.checkedAt ? new Date(observation.checkedAt).toISOString() : null,
       };
     }),
   };

@@ -1,7 +1,7 @@
 import { request } from "../http.ts";
 import { ITEMS, type ItemId } from "../items.ts";
 import { parseRefPrice, type Quote } from "../price.ts";
-import type { Source } from "./source.ts";
+import { faviconUrl, type Source } from "./source.ts";
 
 // STN has no keyless API. Its item page states the price it sells at ("Buy it for") and its stock.
 const BUY_BLOCK = /Buy it for:<\/p>\s*<p[^>]*>\s*<b>([^<]+)<\/b>\s*<\/p>\s*<p[^>]*>\s*<b[^>]*>([\d,]+)<\/b>\s*in Stock/i;
@@ -18,6 +18,7 @@ export function createStnSource(intervalMs: number): Source {
   return {
     id: "stn",
     name: "STN Trading",
+    logoUrl: faviconUrl("stntrading.eu"),
     tracksStock: true,
     intervalMs,
     itemUrl: (item) => pageUrl(item.name),
