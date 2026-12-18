@@ -19,7 +19,9 @@ export interface QuoteStore {
 }
 
 function toPrice(record: PriceRecord): Price | null {
-  if (record.currency === "usd" && record.cents !== null) return { currency: "usd", cents: record.cents };
+  if ((record.currency === "usd" || record.currency === "thb") && record.cents !== null) {
+    return { currency: record.currency, cents: record.cents };
+  }
   if (record.currency === "ref") return { currency: "ref", keys: record.keys ?? 0, metal: record.metal ?? 0 };
   return null;
 }
@@ -48,7 +50,7 @@ export function createQuoteStore(db: Db): QuoteStore {
           source: sourceId,
           item: itemId,
           currency: price?.currency ?? null,
-          cents: price?.currency === "usd" ? price.cents : null,
+          cents: price && price.currency !== "ref" ? price.cents : null,
           keys: price?.currency === "ref" ? price.keys : null,
           metal: price?.currency === "ref" ? price.metal : null,
           stock,

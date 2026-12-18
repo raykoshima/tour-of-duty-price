@@ -1,6 +1,6 @@
 # tour-of-duty-price
 
-A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ticket** and **Non-Craftable Tour of Duty Ticket** on five marketplaces. It posts to each server's chosen channel when a price or stock count changes, and keeps the price history in PostgreSQL.
+A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ticket** and **Non-Craftable Tour of Duty Ticket** on six marketplaces. It posts to each server's chosen channel when a price or stock count changes, and keeps the price history in PostgreSQL.
 
 | Platform | Price | Stock | Data source | Credential |
 |---|---|---|---|---|
@@ -9,6 +9,7 @@ A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ti
 | STN Trading | ref | yes | Item page | none |
 | Merchant.tf | USD | yes | The site's inventory API | none |
 | Quicksell.store | ref | yes | The site's trade inventory API | none |
+| Chuni (tf2.chuni.ai) | THB | yes | The shop's item API | none |
 
 ## Commands
 
@@ -49,8 +50,8 @@ All settings live in `.env`. See [`.env.example`](.env.example) for every option
 |---|---|---|
 | `DATABASE_URL` | required | PostgreSQL connection string, such as `postgresql://user:password@host:5432/db`. |
 | `DISCORD_BOT_TOKEN` | empty | Bot token. Without it, changes are only recorded and logged. |
-| `<PLATFORM>_ENABLED` | `true` | Turn a platform on or off. `<PLATFORM>` is `BPTF`, `MANNCO`, `STN`, `MERCHANT` or `QUICKSELL`. |
-| `<PLATFORM>_POLL_INTERVAL_SECONDS` | 30, 10, 400, 10, 10 | Seconds between checks. |
+| `<PLATFORM>_ENABLED` | `true` | Turn a platform on or off. `<PLATFORM>` is `BPTF`, `MANNCO`, `STN`, `MERCHANT`, `QUICKSELL` or `CHUNI`. |
+| `<PLATFORM>_POLL_INTERVAL_SECONDS` | 30, 10, 400, 10, 10, 10 | Seconds between checks. |
 | `BPTF_ACCESS_TOKEN` | empty | Required while backpack.tf is enabled. Get it from <https://backpack.tf/connections>. |
 | `MANNCO_API_KEY` | empty | Required while Mannco.store is enabled. Get it from your Mannco.store account settings. |
 
@@ -63,6 +64,7 @@ The minimum poll intervals follow each site's rate limit:
 | STN Trading | 360 s | 20 requests per hour per IP. A check makes 2 requests. |
 | Merchant.tf | 5 s | A check makes 1 request. |
 | Quicksell.store | 5 s | A check makes 1 request per 80 units in stock. |
+| Chuni | 5 s | A check makes 1 request. |
 
 When a site answers `429 Too Many Requests`, the bot waits as long as the site asks before it tries again.
 
@@ -97,8 +99,9 @@ docker compose exec tour-of-duty-price bun -e "console.log(await (await fetch('h
 
 ## Limitations
 
-- STN, Merchant.tf and Quicksell.store have no public API. The STN page layout and the Merchant.tf and Quicksell.store inventory APIs can change without notice. When that happens, `/sources` reports the error and `/mvm` marks the platform.
-- Platform logos come from Google's favicon service, because several platforms block direct requests for their icons.
+- STN, Merchant.tf, Quicksell.store and Chuni have no public API. The STN page layout and the other sites' internal APIs can change without notice. When that happens, `/sources` reports the error and `/mvm` marks the platform.
+- Platform logos come from Google's favicon service, because several platforms block direct requests for their icons. Chuni uses the logo of CelestiAI, its maker.
+- Chuni lists one "Tour of Duty Ticket" without saying whether it is craftable. Like the other platforms, it is matched by exact name, so it counts as the craftable ticket.
 
 ## Development
 

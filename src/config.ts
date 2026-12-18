@@ -14,6 +14,7 @@ export interface Config {
   stn: Platform;
   merchant: Platform;
   quicksell: Platform;
+  chuni: Platform;
 }
 
 function env(name: string): string | undefined {
@@ -59,6 +60,7 @@ export function loadConfig(): Config {
   const stn = platform("STN", 400, 360); // 20 requests per hour per IP
   const merchant = platform("MERCHANT", 10, 5); // one request covers both tickets
   const quicksell = platform("QUICKSELL", 10, 5); // one request covers both tickets
+  const chuni = platform("CHUNI", 10, 5); // one request covers both tickets
 
   return {
     databaseUrl,
@@ -68,5 +70,6 @@ export function loadConfig(): Config {
     stn,
     merchant,
     quicksell,
+    chuni,
   };
 }

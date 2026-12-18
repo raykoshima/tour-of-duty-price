@@ -10,6 +10,7 @@ datasource db {
 
 enum Currency {
   usd
+  thb
   ref
 }
 
@@ -20,7 +21,7 @@ model PriceRecord {
   source     String
   item       String
   currency   Currency?
-  /// USD price in cents.
+  /// USD or THB price in hundredths (cents, satang).
   cents      Int?
   /// Ref price: keys plus refined metal.
   keys       Int?

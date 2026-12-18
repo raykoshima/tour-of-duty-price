@@ -6,6 +6,7 @@ import { changeEmbed } from "./embeds.ts";
 import { log } from "./log.ts";
 import { Monitor } from "./monitor.ts";
 import { createBptfSource } from "./sources/bptf.ts";
+import { createChuniSource } from "./sources/chuni.ts";
 import { createManncoSource } from "./sources/mannco.ts";
 import { createMerchantSource } from "./sources/merchant.ts";
 import { createQuicksellSource } from "./sources/quicksell.ts";
@@ -22,6 +23,7 @@ const sources: Source[] = [
   config.stn.enabled && createStnSource(config.stn.intervalMs),
   config.merchant.enabled && createMerchantSource(config.merchant.intervalMs),
   config.quicksell.enabled && createQuicksellSource(config.quicksell.intervalMs),
+  config.chuni.enabled && createChuniSource(config.chuni.intervalMs),
 ].filter((source): source is Source => source !== false);
 if (sources.length === 0) throw new Error("Every platform is disabled; enable at least one *_ENABLED");
 

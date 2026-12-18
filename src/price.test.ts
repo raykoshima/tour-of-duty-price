@@ -25,6 +25,9 @@ describe("prices", () => {
     expect(formatPrice(ref(16, 2))).toBe("2 keys, 16 ref");
     expect(formatPriceDelta(ref(37.66), ref(37.77))).toBe("+0.11 ref");
     expect(formatPriceDelta(usd(83), usd(81))).toBe("-$0.02");
+    expect(formatPrice({ currency: "thb", cents: 2800 })).toBe("฿28.00");
+    expect(formatPriceDelta({ currency: "thb", cents: 2800 }, { currency: "thb", cents: 340 })).toBe("-฿24.60");
+    expect(() => comparePrice(usd(80), { currency: "thb", cents: 80 })).toThrow();
   });
 });
 
