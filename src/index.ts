@@ -28,7 +28,7 @@ const sources: Source[] = [
   config.zell.enabled &&
     createSteamInventorySource({
       id: "zell",
-      name: "คลังคุณ zell",
+      name: "คลังคุณ zell (tradable)",
       // steamcommunity.com/id/zell_3. The numeric id keeps working if the custom URL changes.
       steamId: "76561198373959881",
       intervalMs: config.zell.intervalMs,
