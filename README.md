@@ -1,6 +1,6 @@
 # tour-of-duty-price
 
-Watches the cheapest sell offer for the TF2 **Tour of Duty Ticket** and **Non-Craftable Tour of Duty Ticket** on five marketplaces, and posts to Discord webhooks when a price or stock count changes.
+A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ticket** and **Non-Craftable Tour of Duty Ticket** on five marketplaces. It posts to each server's chosen channel when a price or stock count changes, and keeps the price history in PostgreSQL.
 
 | Platform | Price | Stock | Data source | Credential |
 |---|---|---|---|---|
@@ -10,35 +10,36 @@ Watches the cheapest sell offer for the TF2 **Tour of Duty Ticket** and **Non-Cr
 | Merchant.tf | USD | yes | The site's inventory API | none |
 | Quicksell.store | ref | yes | The site's trade inventory API | none |
 
-Each change posts one embed with **Price** and **Stock** fields. The embed is green when the ticket got cheaper, or when stock rose at the same price. It is red when the ticket got more expensive or stock fell. When the service starts, it posts the current prices of every platform.
+## Commands
 
-## Run with Docker
+| Command | Who | What it does |
+|---|---|---|
+| `/setup channel:` | Members with **Manage Server** | Sets the channel that receives price and stock changes in this server. Run it again to change the channel. |
+| `/mvm` | Everyone | Shows the latest recorded price and stock of both tickets on every platform. It reads the database and never requests the platforms, so it is instant and can't hit a rate limit. |
 
-1. Copy the example config and fill it in:
+Each change message shows the platform with its logo, the ticket, and separate **Price** and **Stock** fields. It is green when the ticket got cheaper, or when stock rose at the same price. It is red when the ticket got more expensive or stock fell.
+
+## Set up
+
+1. Create a bot at <https://discord.com/developers/applications>, copy its token, and invite it with the `bot` and `applications.commands` scopes.
+2. Create a PostgreSQL database.
+3. Copy the example config and fill it in:
 
    ```sh
    cp .env.example .env
    ```
 
-2. Start the service:
+4. Start the bot:
 
    ```sh
    docker compose up -d --build
    ```
 
-3. Check the logs:
+   On every start it applies pending database migrations, then connects to Discord.
 
-   ```sh
-   docker compose logs -f
-   ```
+5. In your server, run `/setup` and pick a channel.
 
-After you edit `.env`, apply it with `docker compose up -d`. After you change the code, run `docker compose up -d --build`.
-
-To test your webhooks with two sample embeds, run:
-
-```sh
-docker compose exec tour-of-duty-price bun run src/preview.ts
-```
+After you edit `.env`, apply it with `docker compose up -d`. After you change the code, run `docker compose up -d --build`. Check the logs with `docker compose logs -f`.
 
 ## Configuration
 
@@ -46,8 +47,8 @@ All settings live in `.env`. See [`.env.example`](.env.example) for every option
 
 | Variable | Default | Description |
 |---|---|---|
-| `DISCORD_WEBHOOK_URLS` | empty | Webhook URLs, separated by commas or new lines. |
-| `NOTIFY_ON_START` | `true` | Post current prices when the service starts. |
+| `DATABASE_URL` | required | PostgreSQL connection string, such as `postgresql://user:password@host:5432/db`. |
+| `DISCORD_BOT_TOKEN` | empty | Bot token. Without it, changes are only recorded and logged. |
 | `<PLATFORM>_ENABLED` | `true` | Turn a platform on or off. `<PLATFORM>` is `BPTF`, `MANNCO`, `STN`, `MERCHANT` or `QUICKSELL`. |
 | `<PLATFORM>_POLL_INTERVAL_SECONDS` | 30, 10, 400, 10, 10 | Seconds between checks. |
 | `BPTF_ACCESS_TOKEN` | empty | Required while backpack.tf is enabled. Get it from <https://backpack.tf/connections>. |
@@ -63,11 +64,23 @@ The minimum poll intervals follow each site's rate limit:
 | Merchant.tf | 5 s | A check makes 1 request. |
 | Quicksell.store | 5 s | A check makes 1 request per 80 units in stock. |
 
-When a site answers `429 Too Many Requests`, the service waits as long as the site asks before it tries again.
+When a site answers `429 Too Many Requests`, the bot waits as long as the site asks before it tries again.
+
+Mannco.store limits logins tightly. The bot logs in once, stores the token in the database, and reuses it across restarts. It logs in again only when Mannco.store rejects the token.
+
+## Database
+
+| Table | Contents |
+|---|---|
+| `PriceRecord` | One row each time a platform's price or stock for a ticket changes. The first row per platform and ticket is its baseline. |
+| `GuildSettings` | The update channel each server chose with `/setup`. |
+| `Credential` | The stored Mannco.store login token. |
+
+On startup the bot loads the latest `PriceRecord` per platform and ticket as its baseline. A change that happened while the bot was down is announced on the first check.
 
 ## Internal API
 
-The service runs an HTTP API on port 3000 inside the container. `compose.yaml` does not publish the port.
+The bot runs an HTTP API on port 3000 inside the container. `compose.yaml` does not publish the port.
 
 | Endpoint | Returns |
 |---|---|
@@ -84,14 +97,15 @@ docker compose exec tour-of-duty-price bun -e "console.log(await (await fetch('h
 
 ## Limitations
 
-- The service keeps state in memory. After a restart, the first check of each platform becomes the new baseline, so a change that happened while the service was down is not announced.
-- STN, Merchant.tf and Quicksell.store have no public API. The STN page layout and the Merchant.tf and Quicksell.store inventory APIs can change without notice. When that happens, `/sources` reports the error.
+- STN, Merchant.tf and Quicksell.store have no public API. The STN page layout and the Merchant.tf and Quicksell.store inventory APIs can change without notice. When that happens, `/sources` reports the error and `/mvm` marks the platform.
+- Platform logos come from Google's favicon service, because several platforms block direct requests for their icons.
 
 ## Development
 
 ```sh
-bun install
+bun install          # also generates the Prisma client
 bun test
 bun run typecheck
+bun run db:migrate   # create a migration after changing prisma/schema.prisma
 bun run dev
 ```

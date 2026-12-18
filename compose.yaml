@@ -3,7 +3,7 @@ services:
     build: .
     env_file: .env
     restart: unless-stopped
-    # No published ports: the service only reaches out (sites and Discord).
+    # No published ports: the bot only reaches out (Discord, PostgreSQL and the platforms).
     # Read its API with: docker compose exec tour-of-duty-price bun -e "console.log(await (await fetch('http://localhost:3000/prices')).text())"
     logging:
       driver: json-file
