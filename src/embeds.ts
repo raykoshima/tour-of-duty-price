@@ -5,7 +5,7 @@ import type { Monitor } from "./monitor.ts";
 import { formatPrice, formatPriceDelta, type Price } from "./price.ts";
 
 const COLORS: Record<Direction, number> = { better: 0x2ea043, worse: 0xda3633, same: 0x5865f2 };
-const FOOTER = { text: "tour-of-duty-price" };
+const FOOTER = { text: "time to gambling" };
 
 const showPrice = (price: Price | null) => (price ? formatPrice(price) : "Not listed");
 const showStock = (stock: number | null) => (stock === null ? "—" : stock.toLocaleString("en-US"));
