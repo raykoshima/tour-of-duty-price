@@ -17,7 +17,7 @@ import { log } from "./log.ts";
 import type { Monitor } from "./monitor.ts";
 
 const MAX_EMBEDS_PER_MESSAGE = 10;
-/** Per-user wait between public /mvm replies outside the update channel. */
+/** Per-user wait between public /mvm replies. */
 const MVM_COOLDOWN_MS = 60_000;
 const UPDATE_CHANNEL_TYPES = [ChannelType.GuildText, ChannelType.GuildAnnouncement] as const;
 const REQUIRED_PERMISSIONS = {
@@ -29,7 +29,10 @@ const REQUIRED_PERMISSIONS = {
 const COMMANDS = [
   new SlashCommandBuilder()
     .setName("mvm")
-    .setDescription("Latest recorded Tour of Duty Ticket prices on every platform"),
+    .setDescription("Latest recorded Tour of Duty Ticket prices on every platform")
+    .addBooleanOption((option) =>
+      option.setName("public").setDescription("Show the reply to everyone in the channel (once a minute)"),
+    ),
   new SlashCommandBuilder()
     .setName("setup")
     .setDescription("Choose the channel for Tour of Duty Ticket price updates")
@@ -51,20 +54,16 @@ export interface Bot {
 
 /**
  * Answers from recorded prices only: the command never triggers a request to a platform.
- * In the server's update channel the reply is private and unlimited. Elsewhere it is public,
- * and each user waits MVM_COOLDOWN_MS between uses so the channel can't be flooded.
+ * The reply is private and unlimited by default. With `public: true` everyone in the channel sees it,
+ * and each user waits MVM_COOLDOWN_MS between public uses so the channel can't be flooded.
  */
 async function handleMvm(
   interaction: ChatInputCommandInteraction,
   monitor: Monitor,
-  db: Db,
   lastPublicUse: Map<string, number>,
 ) {
   const reply = { content: "**Tour of Duty Ticket**: latest recorded prices", embeds: latestPriceEmbeds(monitor) };
-  const settings = interaction.guildId
-    ? await db.guildSettings.findUnique({ where: { guildId: interaction.guildId } })
-    : null;
-  if (settings?.channelId === interaction.channelId) {
+  if (!interaction.options.getBoolean("public")) {
     await interaction.reply({ ...reply, flags: MessageFlags.Ephemeral });
     return;
   }
@@ -73,7 +72,7 @@ async function handleMvm(
   const readyAt = (lastPublicUse.get(interaction.user.id) ?? 0) + MVM_COOLDOWN_MS;
   if (now < readyAt) {
     await interaction.reply({
-      content: `You can use /mvm here again <t:${Math.ceil(readyAt / 1000)}:R>.`,
+      content: `You can use /mvm public again <t:${Math.ceil(readyAt / 1000)}:R>.`,
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -137,7 +136,7 @@ export async function startBot(token: string, db: Db, monitor: Monitor): Promise
   client.on(Events.InteractionCreate, async (interaction) => {
     if (!interaction.isChatInputCommand()) return;
     try {
-      if (interaction.commandName === "mvm") await handleMvm(interaction, monitor, db, lastPublicMvm);
+      if (interaction.commandName === "mvm") await handleMvm(interaction, monitor, lastPublicMvm);
       else if (interaction.commandName === "setup") await handleSetup(interaction, db);
     } catch (error) {
       log(`[discord] /${interaction.commandName} failed: ${error}`);
