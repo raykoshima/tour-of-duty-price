@@ -36,3 +36,9 @@ export function isChanged(before: Quote, after: Quote): boolean {
     priceDirection(before.price, after.price) !== "same" || stockDirection(before.stock, after.stock) !== "same"
   );
 }
+
+/** Every price change is announced; a stock change only when stock rose. */
+export function isAnnounced(change: Change): boolean {
+  if (priceDirection(change.before.price, change.after.price) !== "same") return true;
+  return stockDirection(change.before.stock, change.after.stock) === "better";
+}

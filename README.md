@@ -1,6 +1,6 @@
 # tour-of-duty-price
 
-A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ticket** and **Non-Craftable Tour of Duty Ticket** on six marketplaces, and counts the tradable tickets in one Steam inventory. It posts to each server's chosen channel when a price or stock count changes, and keeps the price history in PostgreSQL.
+A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ticket** and **Non-Craftable Tour of Duty Ticket** on six marketplaces, and counts the tradable tickets in one Steam inventory. It posts to each server's chosen channel when a price changes or a stock count rises, and keeps the price history in PostgreSQL.
 
 | Platform | Price | Stock | Data source | Credential |
 |---|---|---|---|---|
@@ -19,7 +19,9 @@ A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ti
 | `/setup channel:` | Members with **Manage Channels** | Sets the channel that receives price and stock changes in this server. Run it again to change the channel. |
 | `/mvm` | Everyone | Shows the latest recorded price and stock of both tickets on every platform. It never requests the platforms. The reply is visible only to you and has no limit. `/mvm public:True` shows it to everyone in the channel, and each user can do that once a minute. |
 
-Each change message shows the platform with its logo, the ticket, and separate **Price** and **Stock** fields. It is green when the ticket got cheaper, or when stock rose at the same price. It is red when the ticket got more expensive or stock fell.
+Each change message shows the platform with its logo, the ticket, and separate **Price** and **Stock** fields. It is green when the ticket got cheaper, or when stock rose at the same price. It is red when the ticket got more expensive.
+
+A stock drop at the same price is not posted. It is still saved, so `/mvm` and the API show the current stock.
 
 ## Set up
 

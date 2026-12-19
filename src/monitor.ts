@@ -1,4 +1,4 @@
-import { isChanged, type Change } from "./changes.ts";
+import { isAnnounced, isChanged, type Change } from "./changes.ts";
 import type { MonitorStore } from "./db.ts";
 import { RateLimitedError } from "./http.ts";
 import { ITEMS, type ItemId } from "./items.ts";
@@ -124,7 +124,9 @@ export class Monitor {
         continue;
       }
       seen.set(item.id, { quote: after, since: now, checkedAt: now });
-      if (previous) changes.push({ source, item, before: previous.quote, after });
+      if (!previous) continue;
+      const change = { source, item, before: previous.quote, after };
+      if (isAnnounced(change)) changes.push(change);
     }
     return changes;
   }

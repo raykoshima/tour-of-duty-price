@@ -97,3 +97,23 @@ test("each check stores when the next one is due", async () => {
   await firstPoll(fakeSource(usd(80, 5)), store);
   expect(nextPolls.get("fake")!.getTime()).toBeGreaterThanOrEqual(before + 1_000_000);
 });
+
+test("a stock drop at the same price is saved but not announced", async () => {
+  const { store, saved } = memoryStore(usd(80, 5));
+  const { monitor, notified } = await firstPoll(fakeSource(usd(80, 3)), store);
+  expect(notified).toHaveLength(0);
+  expect(saved).toHaveLength(ITEMS.length);
+  expect(monitor.observation("fake", "craftable")?.quote).toEqual(usd(80, 3));
+});
+
+test("a stock rise at the same price is announced", async () => {
+  const { store } = memoryStore(usd(80, 3));
+  const { notified } = await firstPoll(fakeSource(usd(80, 5)), store);
+  expect(notified).toHaveLength(ITEMS.length);
+});
+
+test("a price change is announced even when stock fell", async () => {
+  const { store } = memoryStore(usd(80, 5));
+  const { notified } = await firstPoll(fakeSource(usd(85, 3)), store);
+  expect(notified).toHaveLength(ITEMS.length);
+});
