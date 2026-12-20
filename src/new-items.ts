@@ -121,7 +121,7 @@ export function newItemEmbed(
     fields.push({ name: "Effect", value: showcaseUrl && item.effect ? `[${effect}](${showcaseUrl})` : effect, inline: true });
   }
   if (showcaseUrl && !(item.kind === "unusual" && item.effect)) {
-    fields.push({ name: "Preview", value: `[3D on showcase.tf](${showcaseUrl})`, inline: true });
+    fields.push({ name: "Preview", value: `[Link](${showcaseUrl})`, inline: true });
   }
 
   if (item.quality) fields.push({ name: "Quality", value: item.quality, inline: true });
