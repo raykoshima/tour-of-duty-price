@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { countTradableTickets, parseAvatarUrl, type InventoryPage } from "./steam-inventory.ts";
+import { countTradableTickets, parseAvatarUrl, parseSteamName, type InventoryPage } from "./steam-inventory.ts";
 
 const ticket = (instanceid: string, tradable: number, craftable: boolean) => ({
   classid: "101785317",
@@ -44,4 +44,13 @@ test("reads the full avatar from profile XML and rejects other hosts", () => {
   expect(parseAvatarUrl(`<profile><avatarFull><![CDATA[${url}]]></avatarFull></profile>`)).toBe(url);
   expect(parseAvatarUrl("<avatarFull><![CDATA[https://example.com/a.jpg]]></avatarFull>")).toBeNull();
   expect(parseAvatarUrl("<profile></profile>")).toBeNull();
+});
+
+test("reads the Steam name from profile XML", () => {
+  expect(parseSteamName("<profile><steamID><![CDATA[open case after this one]]></steamID></profile>")).toBe(
+    "open case after this one",
+  );
+  expect(parseSteamName("<steamID>plain</steamID>")).toBe("plain");
+  expect(parseSteamName("<steamID><![CDATA[ ]]></steamID>")).toBeNull();
+  expect(parseSteamName("<profile></profile>")).toBeNull();
 });

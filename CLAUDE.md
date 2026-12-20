@@ -56,7 +56,7 @@ Deployment is `docker compose up -d --build`. The container runs `prisma migrate
 
 ## The Steam inventory (zell)
 
-`src/sources/steam-inventory.ts` reads `https://steamcommunity.com/inventory/<steamId>/440/2` in pages of 2,000 items. Steam rate limits this endpoint hard and often answers `429` for minutes, so the minimum interval is 60 s and the default is 300 s. `inventoryItems(pages)` joins each asset to its description by `classid:instanceid`. The source counts only tradable tickets (`tradable === 1`). Craftability comes from the "Not Usable in Crafting" line. The logo is the profile avatar from `?xml=1`, re-read once a day.
+`src/sources/steam-inventory.ts` reads `https://steamcommunity.com/inventory/<steamId>/440/2` in pages of 2,000 items. Steam rate limits this endpoint hard and often answers `429` for minutes, so the minimum interval is 60 s and the default is 300 s. `inventoryItems(pages)` joins each asset to its description by `classid:instanceid`. The source counts only tradable tickets (`tradable === 1`). Craftability comes from the "Not Usable in Crafting" line. The logo is the profile avatar and `ownerName` the Steam name, both from `?xml=1`, re-read once a day.
 
 The optional `onInventory` callback gets every complete inventory read. The new-item watcher uses it, so it never makes its own request to Steam. Its errors are logged and never fail the ticket count.
 
@@ -68,7 +68,7 @@ The optional `onInventory` callback gets every complete inventory read. The new-
   2. `strange-part`: the name starts with `Strange Part:` or `Strange Cosmetic Part:`.
   3. `cosmetic`: Type tag `Cosmetic`, any other quality.
   4. `strange-weapon`: Quality tag `Strange`, or a `type` string starting with `Strange ` (for Strange Genuine and Strange Vintage), and a Type tag for a weapon, PDA or building.
-- The posts' author line is `zell unboxing` (set in `index.ts`), with zell's profile picture.
+- The posts' author line is `<Steam name>'s inventory` with zell's profile picture. Both come from the profile's `?xml=1` page (`parseSteamName`, `parseAvatarUrl`), re-read once a day; the name falls back to `zell` until it loads.
 - Items that are tradable now or on a trade hold are announced. A trade hold is read from the `Tradable After: <date> (<time>) GMT` line. Items that can never be traded (`tradable: 0` and no such line, such as achievement items) are skipped. The embed shows a Tradable field only for a trade hold. Its footer is `มันเปิดกล่องอีกแล้ว`; price embeds keep `time to gambling`.
 - It is not a `Source`, so it never appears in `/mvm`, `/prices` or `PriceRecord`. It only posts through `bot.notify`.
 - The image is `https://community.steamstatic.com/economy/image/<icon_url_large>/360fx360f`. The embed colour is the quality's `name_color`.

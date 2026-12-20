@@ -29,7 +29,7 @@ const zell = {
   intervalMs: config.zell.intervalMs,
 };
 const showcaseEffects = createShowcaseEffects();
-const zellSource: Source | false =
+const zellSource =
   config.zell.enabled &&
   createSteamInventorySource({
     ...zell,
@@ -40,7 +40,7 @@ const zellSource: Source | false =
           announce: async (items) => {
             if (!zellSource) return;
             const owner = {
-              name: "zell unboxing",
+              name: `${zellSource.ownerName ?? "zell"}'s inventory`,
               logoUrl: zellSource.logoUrl,
               inventoryUrl: `https://steamcommunity.com/profiles/${zell.steamId}/inventory/#440`,
             };

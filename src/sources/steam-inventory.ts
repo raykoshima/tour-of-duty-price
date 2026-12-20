@@ -83,10 +83,17 @@ export function parseAvatarUrl(xml: string): string | null {
   return url && /^https:\/\/[\w.-]+\.(?:steamstatic\.com|akamaihd\.net)\//.test(url) ? url : null;
 }
 
+/** The profile's display name from its `?xml=1` page, or null when it has none. */
+export function parseSteamName(xml: string): string | null {
+  const name = xml.match(/<steamID>\s*(?:<!\[CDATA\[([\s\S]*?)\]\]>|([^<]*))\s*<\/steamID>/);
+  const value = (name?.[1] ?? name?.[2] ?? "").trim();
+  return value ? value.slice(0, 64) : null;
+}
+
 /**
  * A person's public Steam inventory as a stock-only platform: how many tradable tickets they hold.
- * The platform's logo is the account's profile picture, re-read once a day.
- * `onInventory` gets every fully read inventory, so other checks reuse it without another request
+ * The platform's logo is the account's profile picture, and `ownerName` its Steam name, both
+ * re-read once a day. `onInventory` gets every fully read inventory, so other checks reuse it without another request
  * to Steam; its errors are logged and never fail the ticket count.
  */
 export function createSteamInventorySource(options: {
@@ -95,10 +102,11 @@ export function createSteamInventorySource(options: {
   steamId: string;
   intervalMs: number;
   onInventory?: (pages: InventoryPage[]) => Promise<void>;
-}): Source {
+}): Source & { readonly ownerName: string | null } {
   const { id, name, steamId, intervalMs, onInventory } = options;
   const profileUrl = `https://steamcommunity.com/profiles/${steamId}`;
   let avatar: string | null = null;
+  let ownerName: string | null = null;
   let avatarCheckedAt = 0;
 
   async function refreshAvatar() {
@@ -106,10 +114,12 @@ export function createSteamInventorySource(options: {
     avatarCheckedAt = Date.now();
     try {
       const response = await request(`${id} profile`, `${profileUrl}/?xml=1`, { headers: HEADERS });
-      avatar = parseAvatarUrl(await response.text()) ?? avatar;
+      const xml = await response.text();
+      avatar = parseAvatarUrl(xml) ?? avatar;
+      ownerName = parseSteamName(xml) ?? ownerName;
     } catch (error) {
-      // The picture is decoration: keep the old one and still count the tickets.
-      log(`[${id}] profile picture not updated: ${error instanceof Error ? error.message : error}`);
+      // The picture and name are decoration: keep the old ones and still count the tickets.
+      log(`[${id}] profile not updated: ${error instanceof Error ? error.message : error}`);
     }
   }
 
@@ -118,6 +128,9 @@ export function createSteamInventorySource(options: {
     name,
     get logoUrl() {
       return avatar ?? faviconUrl("steamcommunity.com");
+    },
+    get ownerName() {
+      return ownerName;
     },
     tracksPrice: false,
     tracksStock: true,
