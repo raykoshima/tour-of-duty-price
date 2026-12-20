@@ -25,7 +25,7 @@ A stock drop at the same price is not posted, and neither is a ticket going unli
 
 ## New items in watched inventories
 
-The bot watches two Steam inventories for new items: zell's, and [one more account](https://steamcommunity.com/profiles/76561198797390137). Each time it reads an inventory, it looks for items that arrived since the last read. Items that can be traded now or after a trade hold are announced. Items that can never be traded, such as achievement items, are not. It posts one message per new item in these groups:
+The bot watches the Steam inventories listed in `INVENTORY_WATCH_STEAM_IDS` for new items. Each time it reads an inventory, it looks for items that arrived since the last read. Items that can be traded now or after a trade hold are announced. Items that can never be traded, such as achievement items, are not. It posts one message per new item in these groups:
 
 | Group | Which items | Shown |
 |---|---|---|
@@ -36,7 +36,7 @@ The bot watches two Steam inventories for new items: zell's, and [one more accou
 
 Each message shows the account's Steam name and picture as "{name}'s inventory", then the item's picture, its quality, and, for an item on a trade hold, when the hold ends. It goes to the same channel as the price changes. These messages are not part of `/mvm`.
 
-TF2 item ids only grow, so the bot stores the highest id it has seen and treats any higher id as new. Items held when the check first runs are not announced. zell's check reuses the ticket count's request, so it adds no requests to Steam. The other account has no ticket count, so the bot reads it on its own timer, every `OTHER_INVENTORIES_POLL_INTERVAL_SECONDS`. To watch more accounts, add them to `OTHER_INVENTORIES` in `src/index.ts`.
+TF2 item ids only grow, so the bot stores the highest id it has seen and treats any higher id as new. Items held when the check first runs are not announced. When zell's account is in the list and `ZELL_ENABLED=true`, its check reuses the ticket count's request, so it adds no requests to Steam. Every other account has no ticket count, so the bot reads it on its own timer.
 
 ## Set up
 
@@ -72,9 +72,8 @@ All settings live in `.env`. See [`.env.example`](.env.example) for every option
 | `<PLATFORM>_POLL_INTERVAL_SECONDS` | 30, 10, 400, 10, 10, 10, 300 | Seconds between checks. |
 | `BPTF_ACCESS_TOKEN` | empty | Required while backpack.tf is enabled. Get it from <https://backpack.tf/connections>. |
 | `MANNCO_API_KEY` | empty | Required while Mannco.store is enabled. Get it from your Mannco.store account settings. |
-| `ZELL_NEW_ITEMS_ENABLED` | `true` | Announce new items in zell's inventory. Works only while `ZELL_ENABLED=true`. |
-| `OTHER_INVENTORIES_ENABLED` | `true` | Announce new items in the other watched accounts. |
-| `OTHER_INVENTORIES_POLL_INTERVAL_SECONDS` | 300 | Seconds between reads of each other account. Minimum 60, because Steam limits inventory requests hard. |
+| `INVENTORY_WATCH_STEAM_IDS` | empty | Inventories to watch for new items, as comma-separated SteamID64s, such as `76561198373959881`. A custom profile name doesn't work. Empty watches none. |
+| `INVENTORY_WATCH_POLL_INTERVAL_SECONDS` | 300 | Seconds between reads of each watched account other than zell's. Minimum 60, because Steam limits inventory requests hard. |
 
 The minimum poll intervals follow each site's rate limit:
 

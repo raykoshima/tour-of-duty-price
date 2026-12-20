@@ -46,6 +46,10 @@ function newItemWatcher(id: string, steamId: string, profile: SteamProfile, fall
 
 // steamcommunity.com/id/zell_3. The numeric id keeps working if the custom URL changes.
 const zell = { id: "zell", steamId: "76561198373959881" };
+const watchedIds = config.inventoryWatch.steamIds;
+// zell's check reuses the ticket count's read; every other account is read on its own timer.
+const zellWatched = config.zell.enabled && watchedIds.includes(zell.steamId);
+const ownTimerIds = watchedIds.filter((steamId) => !(zellWatched && steamId === zell.steamId));
 const zellProfile = createSteamProfile(zell.id, zell.steamId);
 const zellSource =
   config.zell.enabled &&
@@ -54,11 +58,8 @@ const zellSource =
     name: "คลังคุณ zell (tradable)",
     intervalMs: config.zell.intervalMs,
     profile: zellProfile,
-    onInventory: config.zell.newItems ? newItemWatcher(zell.id, zell.steamId, zellProfile, "zell") : undefined,
+    onInventory: zellWatched ? newItemWatcher(zell.id, zell.steamId, zellProfile, "zell") : undefined,
   });
-
-/** Accounts watched only for new items. They have no ticket source, so each is read on its own timer. */
-const OTHER_INVENTORIES = [{ id: "steam-76561198797390137", steamId: "76561198797390137" }];
 
 const sources: Source[] = [
   config.bptf.enabled && createBptfSource(config.bptf.accessToken, config.bptf.intervalMs),
@@ -81,19 +82,15 @@ else log("DISCORD_BOT_TOKEN not set: changes are only recorded and logged");
 
 await monitor.start();
 
-if (config.otherInventories.enabled) {
-  for (const { id, steamId } of OTHER_INVENTORIES) {
-    const profile = createSteamProfile(id, steamId);
-    pollInventory({
-      id,
-      steamId,
-      intervalMs: config.otherInventories.intervalMs,
-      profile,
-      onInventory: newItemWatcher(id, steamId, profile, "Steam"),
-    });
-  }
-  log(`Watching ${OTHER_INVENTORIES.map((account) => account.id).join(", ")} for new items every ${config.otherInventories.intervalMs / 1000}s`);
+for (const steamId of ownTimerIds) {
+  // The id names the account's stored watermark: keep it stable.
+  const id = steamId === zell.steamId ? zell.id : `steam-${steamId}`;
+  const profile = createSteamProfile(id, steamId);
+  const intervalMs = config.inventoryWatch.intervalMs;
+  pollInventory({ id, steamId, intervalMs, profile, onInventory: newItemWatcher(id, steamId, profile, "Steam") });
 }
+if (watchedIds.length === 0) log("INVENTORY_WATCH_STEAM_IDS is empty: no inventory is watched for new items");
+else log(`Watching ${watchedIds.join(", ")} for new items`);
 
 const HISTORY_DAYS = 30;
 const PRUNE_EVERY_MS = 6 * 60 * 60 * 1000;
