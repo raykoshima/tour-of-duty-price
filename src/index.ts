@@ -40,7 +40,7 @@ const zellSource: Source | false =
           announce: async (items) => {
             if (!zellSource) return;
             const owner = {
-              name: "คลังคุณ zell",
+              name: "zell unboxing",
               logoUrl: zellSource.logoUrl,
               inventoryUrl: `https://steamcommunity.com/profiles/${zell.steamId}/inventory/#440`,
             };

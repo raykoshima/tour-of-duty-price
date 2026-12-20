@@ -68,6 +68,7 @@ The optional `onInventory` callback gets every complete inventory read. The new-
   2. `strange-part`: the name starts with `Strange Part:` or `Strange Cosmetic Part:`.
   3. `cosmetic`: Type tag `Cosmetic`, any other quality.
   4. `strange-weapon`: Quality tag `Strange`, or a `type` string starting with `Strange ` (for Strange Genuine and Strange Vintage), and a Type tag for a weapon, PDA or building.
+- The posts' author line is `zell unboxing` (set in `index.ts`), with zell's profile picture.
 - Items that are tradable now or on a trade hold are announced. A trade hold is read from the `Tradable After: <date> (<time>) GMT` line. Items that can never be traded (`tradable: 0` and no such line, such as achievement items) are skipped. The embed shows a Tradable field only for a trade hold. Its footer is `มันเปิดกล่องอีกแล้ว`; price embeds keep `time to gambling`.
 - It is not a `Source`, so it never appears in `/mvm`, `/prices` or `PriceRecord`. It only posts through `bot.notify`.
 - The image is `https://community.steamstatic.com/economy/image/<icon_url_large>/360fx360f`. The embed colour is the quality's `name_color`.
