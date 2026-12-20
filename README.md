@@ -1,6 +1,6 @@
 # tour-of-duty-price
 
-A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ticket** and **Non-Craftable Tour of Duty Ticket** on six marketplaces, and counts the tradable tickets in one Steam inventory. It posts to each server's chosen channel when a price changes or a stock count rises, and keeps the price history in PostgreSQL.
+A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ticket** and **Non-Craftable Tour of Duty Ticket** on six marketplaces, and counts the tradable tickets in one Steam inventory. It posts to each server's chosen channel when a price changes or a stock count rises, and keeps the price history in PostgreSQL. It also announces new items that arrive in that Steam inventory.
 
 | Platform | Price | Stock | Data source | Credential |
 |---|---|---|---|---|
@@ -22,6 +22,21 @@ A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ti
 Each change message shows the platform with its logo, the ticket, and separate **Price** and **Stock** fields. It is green when the ticket got cheaper, or when stock rose at the same price. It is red when the ticket got more expensive.
 
 A stock drop at the same price is not posted, and neither is a ticket going unlisted or being listed again. Those changes are still saved, so `/mvm` and the API show the current stock.
+
+## New items in คลังคุณ zell
+
+Each time the bot reads zell's inventory for the ticket count, it also looks for items that arrived since the last read. Items that can be traded now or after a trade hold are announced. Items that can never be traded, such as achievement items, are not. It posts one message per new item in these groups:
+
+| Group | Which items | Shown |
+|---|---|---|
+| New Unusual | Every Unusual-quality item except the Horseless Headless Horsemann's Headtaker | The unusual effect |
+| New Strange Part | Strange Parts and Strange Cosmetic Parts | |
+| New Cosmetic | Cosmetics of every other quality, such as Unique, Strange, Genuine and Haunted | |
+| New Strange Weapon | Strange weapons of every slot, including Strange Genuine and Strange Vintage | |
+
+Each message has the item's picture, its quality, and, for an item on a trade hold, when the hold ends. It goes to the same channel as the price changes. These messages are not part of `/mvm`.
+
+TF2 item ids only grow, so the bot stores the highest id it has seen and treats any higher id as new. Items held when the check first runs are not announced. The check reuses the ticket count's request, so it adds no requests to Steam.
 
 ## Set up
 
@@ -57,6 +72,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for every option
 | `<PLATFORM>_POLL_INTERVAL_SECONDS` | 30, 10, 400, 10, 10, 10, 300 | Seconds between checks. |
 | `BPTF_ACCESS_TOKEN` | empty | Required while backpack.tf is enabled. Get it from <https://backpack.tf/connections>. |
 | `MANNCO_API_KEY` | empty | Required while Mannco.store is enabled. Get it from your Mannco.store account settings. |
+| `ZELL_NEW_ITEMS_ENABLED` | `true` | Announce new items in zell's inventory. Works only while `ZELL_ENABLED=true`. |
 
 The minimum poll intervals follow each site's rate limit:
 
@@ -82,6 +98,7 @@ Mannco.store limits logins tightly. The bot logs in once, stores the token in th
 | `SourceState` | When each platform may be checked next, so a restart doesn't check early and spend a rate limit. |
 | `GuildSettings` | The update channel each server chose with `/setup`. |
 | `Credential` | The stored Mannco.store login token. |
+| `InventoryWatermark` | The highest item id seen in zell's inventory. Items above it are announced as new. |
 
 On startup the bot loads the latest `PriceRecord` per platform and ticket as its baseline. A change that happened while the bot was down is announced on the first check.
 
@@ -108,6 +125,7 @@ docker compose exec tour-of-duty-price bun -e "console.log(await (await fetch('h
 - Platform logos come from Google's favicon service, because several platforms block direct requests for their icons. Chuni uses the logo of CelestiAI, its maker.
 - Chuni lists one "Tour of Duty Ticket" without saying whether it is craftable. Like the other platforms, it is matched by exact name, so it counts as the craftable ticket.
 - คลังคุณ zell (tradable) reads <https://steamcommunity.com/id/zell_3/inventory/> through Steam's public inventory endpoint, which often answers `429` for minutes at a time. The stock shown is then the last recorded count. Tickets on a trade hold are not counted. The platform's logo is the account's profile picture, re-read once a day.
+- A new item id does not always mean a new item. TF2 gives an item a new id when it is traded in and when a tool such as a Name Tag, Paint Can or Strange Part changes it, so those are announced too. An item only becomes visible after a successful inventory read, so during a long Steam `429` it is announced late.
 
 ## Development
 

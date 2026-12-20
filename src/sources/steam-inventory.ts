@@ -14,21 +14,28 @@ const TICKET_NAME = "Tour of Duty Ticket";
 const NOT_CRAFTABLE = /not (?:usable|useable) in crafting|non[- ]craftable|cannot be used in crafting/i;
 const HEADERS = { Accept: "application/json, text/xml;q=0.8", "Accept-Language": "en-US,en;q=0.9" };
 
-interface Asset {
+export interface Asset {
   assetid: string;
   classid: string;
   instanceid?: string;
   amount?: string;
 }
 
-interface Description {
+export interface Description {
   classid: string;
   instanceid?: string;
   market_hash_name?: string;
   name?: string;
+  /** Quality colour as hex without "#", such as "8650AC" for Unusual. */
+  name_color?: string;
+  /** Such as "Strange Hat - Points Scored: 0" or "Level 1 Strange Part". */
+  type?: string;
+  icon_url?: string;
+  icon_url_large?: string;
   /** 1 when the item can be traded right now; 0 while untradable or on a trade hold. */
   tradable?: number;
   descriptions?: { value: string }[];
+  tags?: { category: string; localized_tag_name: string }[];
 }
 
 export interface InventoryPage {
@@ -41,18 +48,25 @@ export interface InventoryPage {
 
 const descriptionKey = (entry: { classid: string; instanceid?: string }) => `${entry.classid}:${entry.instanceid || "0"}`;
 
-/** Counts the tradable tickets in a whole inventory, split into craftable and non-craftable. */
-export function countTradableTickets(pages: InventoryPage[]): Map<ItemId, number> {
+/** Every item in a whole inventory with its description, once per asset id. */
+export function inventoryItems(pages: InventoryPage[]): { asset: Asset; description: Description }[] {
   const descriptions = new Map<string, Description>();
   const assets = new Map<string, Asset>();
   for (const page of pages) {
     for (const description of page.descriptions ?? []) descriptions.set(descriptionKey(description), description);
     for (const asset of page.assets ?? []) assets.set(asset.assetid, asset);
   }
-  const counts = new Map<ItemId, number>(ITEMS.map((item) => [item.id, 0]));
-  for (const asset of assets.values()) {
+  return [...assets.values()].map((asset) => {
     const description = descriptions.get(descriptionKey(asset));
     if (!description) throw new Error("steam inventory: an item has no description");
+    return { asset, description };
+  });
+}
+
+/** Counts the tradable tickets in a whole inventory, split into craftable and non-craftable. */
+export function countTradableTickets(pages: InventoryPage[]): Map<ItemId, number> {
+  const counts = new Map<ItemId, number>(ITEMS.map((item) => [item.id, 0]));
+  for (const { asset, description } of inventoryItems(pages)) {
     if ((description.market_hash_name || description.name) !== TICKET_NAME || description.tradable !== 1) continue;
     const notes = (description.descriptions ?? []).map((line) => line.value).join("\n");
     const id: ItemId = NOT_CRAFTABLE.test(notes) ? "non-craftable" : "craftable";
@@ -70,14 +84,17 @@ export function parseAvatarUrl(xml: string): string | null {
 /**
  * A person's public Steam inventory as a stock-only platform: how many tradable tickets they hold.
  * The platform's logo is the account's profile picture, re-read once a day.
+ * `onInventory` gets every fully read inventory, so other checks reuse it without another request
+ * to Steam; its errors are logged and never fail the ticket count.
  */
 export function createSteamInventorySource(options: {
   id: string;
   name: string;
   steamId: string;
   intervalMs: number;
+  onInventory?: (pages: InventoryPage[]) => Promise<void>;
 }): Source {
-  const { id, name, steamId, intervalMs } = options;
+  const { id, name, steamId, intervalMs, onInventory } = options;
   const profileUrl = `https://steamcommunity.com/profiles/${steamId}`;
   let avatar: string | null = null;
   let avatarCheckedAt = 0;
@@ -126,6 +143,7 @@ export function createSteamInventorySource(options: {
         }
         cursor = page.last_assetid;
       }
+      await onInventory?.(pages).catch((error) => log(`[${id}] inventory check failed: ${error}`));
       const quotes = new Map<ItemId, Quote>();
       for (const [itemId, stock] of countTradableTickets(pages)) quotes.set(itemId, { price: null, stock });
       return quotes;

@@ -54,3 +54,11 @@ model SourceState {
   nextPollAt DateTime
   updatedAt  DateTime @updatedAt
 }
+
+/// The highest Steam asset id seen in a watched inventory. TF2 item ids only grow,
+/// so any item above it is new and announced.
+model InventoryWatermark {
+  source      String   @id
+  lastAssetId BigInt
+  updatedAt   DateTime @updatedAt
+}

@@ -1,10 +1,11 @@
 import { createApi } from "./api.ts";
 import { startBot, type Bot } from "./bot.ts";
 import { API_PORT, loadConfig } from "./config.ts";
-import { createDb, createMonitorStore, createTokenStore, pruneHistory } from "./db.ts";
+import { createDb, createMonitorStore, createTokenStore, createWatermarkStore, pruneHistory } from "./db.ts";
 import { changeEmbed } from "./embeds.ts";
 import { log } from "./log.ts";
 import { Monitor } from "./monitor.ts";
+import { createNewItemWatcher, newItemEmbed } from "./new-items.ts";
 import { createBptfSource } from "./sources/bptf.ts";
 import { createChuniSource } from "./sources/chuni.ts";
 import { createManncoSource } from "./sources/mannco.ts";
@@ -17,6 +18,36 @@ import { createStnSource } from "./sources/stn.ts";
 const config = loadConfig();
 const db = createDb(config.databaseUrl);
 
+let bot: Bot | null = null;
+
+const zell = {
+  id: "zell",
+  name: "คลังคุณ zell (tradable)",
+  // steamcommunity.com/id/zell_3. The numeric id keeps working if the custom URL changes.
+  steamId: "76561198373959881",
+  intervalMs: config.zell.intervalMs,
+};
+const zellSource: Source | false =
+  config.zell.enabled &&
+  createSteamInventorySource({
+    ...zell,
+    onInventory: config.zell.newItems
+      ? createNewItemWatcher({
+          id: zell.id,
+          store: createWatermarkStore(db, zell.id),
+          announce: async (items) => {
+            if (!zellSource) return;
+            const owner = {
+              name: "คลังคุณ zell",
+              logoUrl: zellSource.logoUrl,
+              inventoryUrl: `https://steamcommunity.com/profiles/${zell.steamId}/inventory/#440`,
+            };
+            await bot?.notify(items.map((item) => newItemEmbed(item, owner)));
+          },
+        })
+      : undefined,
+  });
+
 const sources: Source[] = [
   config.bptf.enabled && createBptfSource(config.bptf.accessToken, config.bptf.intervalMs),
   config.mannco.enabled &&
@@ -25,18 +56,10 @@ const sources: Source[] = [
   config.merchant.enabled && createMerchantSource(config.merchant.intervalMs),
   config.quicksell.enabled && createQuicksellSource(config.quicksell.intervalMs),
   config.chuni.enabled && createChuniSource(config.chuni.intervalMs),
-  config.zell.enabled &&
-    createSteamInventorySource({
-      id: "zell",
-      name: "คลังคุณ zell (tradable)",
-      // steamcommunity.com/id/zell_3. The numeric id keeps working if the custom URL changes.
-      steamId: "76561198373959881",
-      intervalMs: config.zell.intervalMs,
-    }),
+  zellSource,
 ].filter((source): source is Source => source !== false);
 if (sources.length === 0) throw new Error("Every platform is disabled; enable at least one *_ENABLED");
 
-let bot: Bot | null = null;
 const monitor = new Monitor(sources, createMonitorStore(db), async (changes) => {
   await bot?.notify(changes.map(changeEmbed));
 });

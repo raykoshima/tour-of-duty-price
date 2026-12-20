@@ -15,7 +15,7 @@ export interface Config {
   merchant: Platform;
   quicksell: Platform;
   chuni: Platform;
-  zell: Platform;
+  zell: Platform & { newItems: boolean };
 }
 
 function env(name: string): string | undefined {
@@ -73,6 +73,6 @@ export function loadConfig(): Config {
     merchant,
     quicksell,
     chuni,
-    zell,
+    zell: { ...zell, newItems: bool("ZELL_NEW_ITEMS_ENABLED", true) },
   };
 }

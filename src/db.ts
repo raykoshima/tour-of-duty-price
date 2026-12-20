@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type PriceRecord } from "./generated/prisma/client.ts";
 import type { ItemId } from "./items.ts";
+import type { WatermarkStore } from "./new-items.ts";
 import type { Price, Quote } from "./price.ts";
 
 export type Db = PrismaClient;
@@ -80,6 +81,15 @@ export function createTokenStore(db: Db, name: string): TokenStore {
     load: async () => (await db.credential.findUnique({ where: { name } }))?.value ?? null,
     save: async (value) => {
       await db.credential.upsert({ where: { name }, create: { name, value }, update: { value } });
+    },
+  };
+}
+
+export function createWatermarkStore(db: Db, source: string): WatermarkStore {
+  return {
+    load: async () => (await db.inventoryWatermark.findUnique({ where: { source } }))?.lastAssetId ?? null,
+    save: async (lastAssetId) => {
+      await db.inventoryWatermark.upsert({ where: { source }, create: { source, lastAssetId }, update: { lastAssetId } });
     },
   };
 }
