@@ -13,8 +13,6 @@ const KIND_LABEL: Record<NewItemKind, string> = {
 
 /** Unusual by default, so it says nothing about what was unboxed. */
 const IGNORED_UNUSUALS = new Set(["Unusual Horseless Headless Horsemann's Headtaker"]);
-/** "Unusual Taunt: <taunt> Unusualifier", a tool that makes a taunt Unusual. */
-export const UNUSUALIFIER = /Unusualifier$/;
 const EFFECT_LINE = /^★ Unusual Effect: (.+)$/;
 const TRADABLE_AFTER = /Tradable After: \w+, (.+?) \((\d+:\d+:\d+)\) GMT/;
 const WEAPON_TYPE = /weapon$|PDA$|^Building$/;
@@ -50,7 +48,7 @@ export function classify(description: Description): NewItemKind | null {
   const name = description.market_hash_name || description.name || "";
   const quality = tag(description, "Quality");
   const type = tag(description, "Type") ?? "";
-  if (quality === "Unusual" || UNUSUALIFIER.test(name)) return IGNORED_UNUSUALS.has(name) ? null : "unusual";
+  if (quality === "Unusual") return IGNORED_UNUSUALS.has(name) ? null : "unusual";
   if (STRANGE_PART.test(name)) return "strange-part";
   if (type === "Cosmetic") return "cosmetic";
   // Strange Genuine and Strange Vintage weapons keep their first quality as the tag.

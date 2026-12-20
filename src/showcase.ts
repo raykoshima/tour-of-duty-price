@@ -1,6 +1,6 @@
 import { getJson } from "./http.ts";
 import { log } from "./log.ts";
-import { UNUSUALIFIER, type NewItem } from "./new-items.ts";
+import type { NewItem } from "./new-items.ts";
 
 const SITE = "https://showcase.tf/";
 const REFRESH_MS = 24 * 60 * 60 * 1000;
@@ -22,8 +22,8 @@ export interface ShowcaseEffect {
  * listed once per team; the first (RED) is used.
  */
 export function showcaseUrl(item: NewItem, effects: ShowcaseEffect[]): string | null {
-  // An Unusualifier's defindex is the tool's, not the taunt's, so the site can't show it.
-  if (!item.defindex || !item.playerClass || UNUSUALIFIER.test(item.name)) return null;
+  if (!item.defindex || !item.playerClass) return null;
+  // Other types, such as Unusualifier (a tool, not the taunt), have nothing the site can show.
   const taunt = item.slot?.startsWith("Taunt") ?? false;
   if (!taunt && item.slot !== "Cosmetic") return null;
   let effectId: string | null = null;

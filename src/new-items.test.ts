@@ -42,7 +42,7 @@ const strangeGenuineWeapon = item("6", "Strange Genuine Sun-on-a-Stick", "Genuin
 });
 const uniqueWeapon = item("7", "Degreaser", "Unique", "Primary weapon");
 const key = item("8", "Mann Co. Supply Crate Key", "Unique", "Tool");
-const unusualifier = item("10", "Unusual Taunt: The Fubar Fanfare Unusualifier", "Unique", "Usable Item", {
+const unusualifier = item("10", "Unusual Taunt: The Fubar Fanfare Unusualifier", "Unusual", "Unusualifier", {
   descriptions: [{ value: "★ Unusual Effect: Showstopper" }],
 });
 const achievementCosmetic = item("9", "Strange Spirit of Giving", "Strange", "Cosmetic", {
