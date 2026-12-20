@@ -42,6 +42,9 @@ const strangeGenuineWeapon = item("6", "Strange Genuine Sun-on-a-Stick", "Genuin
 });
 const uniqueWeapon = item("7", "Degreaser", "Unique", "Primary weapon");
 const key = item("8", "Mann Co. Supply Crate Key", "Unique", "Tool");
+const unusualifier = item("10", "Unusual Taunt: The Fubar Fanfare Unusualifier", "Unique", "Usable Item", {
+  descriptions: [{ value: "★ Unusual Effect: Showstopper" }],
+});
 const achievementCosmetic = item("9", "Strange Spirit of Giving", "Strange", "Cosmetic", {
   tradable: 0,
   descriptions: [{ value: "( Not Tradable or Marketable )" }],
@@ -50,6 +53,7 @@ const achievementCosmetic = item("9", "Strange Spirit of Giving", "Strange", "Co
 test("sorts items into the announced groups", () => {
   expect(classify(unusualHat)).toBe("unusual");
   expect(classify(headtaker)).toBeNull();
+  expect(classify(unusualifier)).toBe("unusual");
   expect(classify(strangePart)).toBe("strange-part");
   expect(classify(uniqueHat)).toBe("cosmetic");
   expect(classify(achievementCosmetic)).toBe("cosmetic");

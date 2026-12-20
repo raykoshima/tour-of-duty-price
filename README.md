@@ -29,7 +29,7 @@ Each time the bot reads zell's inventory for the ticket count, it also looks for
 
 | Group | Which items | Shown |
 |---|---|---|
-| New Unusual | Every Unusual-quality item except the Horseless Headless Horsemann's Headtaker | The unusual effect, linked to a 3D preview on [showcase.tf](https://showcase.tf/) for cosmetics and taunts |
+| New Unusual | Every Unusual-quality item and Unusualifier, except the Horseless Headless Horsemann's Headtaker | The unusual effect, linked to a 3D preview on [showcase.tf](https://showcase.tf/) for cosmetics and taunts (not Unusualifiers) |
 | New Strange Part | Strange Parts and Strange Cosmetic Parts | |
 | New Cosmetic | Cosmetics of every other quality, such as Unique, Strange, Genuine and Haunted | A link to a 3D preview on showcase.tf |
 | New Strange Weapon | Strange weapons of every slot, including Strange Genuine and Strange Vintage | |

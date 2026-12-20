@@ -44,6 +44,9 @@ test("links a cosmetic without an effect as the plain item", () => {
 test("no link for an unknown effect, without a defindex, or outside cosmetics and taunts", () => {
   expect(showcaseUrl(unusual({ effect: "Nonexistent Effect" }), effects)).toBeNull();
   expect(showcaseUrl(unusual({ defindex: null }), effects)).toBeNull();
+  const unusualifier = { name: "Unusual Taunt: The Fubar Fanfare Unusualifier", effect: "Showstopper" };
+  expect(showcaseUrl(unusual({ ...unusualifier, slot: "Taunt 1" }), effects)).toBeNull();
+  expect(showcaseUrl(unusual({ ...unusualifier, slot: "Cosmetic" }), effects)).toBeNull();
   expect(showcaseUrl(unusual({ slot: "Melee weapon" }), effects)).toBeNull();
   expect(showcaseUrl(unusual({ kind: "strange-part", slot: "Strange Part", effect: null }), effects)).toBeNull();
 });
