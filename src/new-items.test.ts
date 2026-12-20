@@ -95,7 +95,10 @@ test("embed shows the effect, a trade hold only when there is one, the image and
   expect(unusual.url).toBe("https://steamcommunity.com/profiles/1/inventory/#440_2_301");
   expect(unusual.fields).toContainEqual({ name: "Effect", value: "Blessed Snowflakes", inline: true });
   expect(unusual.fields?.some((f) => f.name === "Tradable")).toBe(false);
+  const plain = newItemEmbed(items[1]!, owner, "https://showcase.tf/?x=2");
+  expect(plain.fields).toContainEqual({ name: "Preview", value: "[3D on showcase.tf](https://showcase.tf/?x=2)", inline: true });
   const linked = newItemEmbed(items[0]!, owner, "https://showcase.tf/?x=1");
+  expect(linked.fields?.some((f) => f.name === "Preview")).toBe(false);
   expect(linked.fields).toContainEqual({ name: "Effect", value: "[Blessed Snowflakes](https://showcase.tf/?x=1)", inline: true });
   expect(unusual.footer?.text).toBe("มันเปิดกล่องอีกแล้ว");
   expect(unusual.image?.url).toBe("https://community.steamstatic.com/economy/image/icon/360fx360f");

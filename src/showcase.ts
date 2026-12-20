@@ -16,25 +16,25 @@ export interface ShowcaseEffect {
 }
 
 /**
- * A showcase.tf link that shows an unusual cosmetic or taunt with its effect in 3D, or null
- * when the item has no effect, its definition index or class is unknown, or the site has no
- * effect of that name. Team-coloured effects are listed once per team; the first (RED) is used.
+ * A showcase.tf link that shows a cosmetic or taunt in 3D, with its unusual effect when it has one.
+ * Null when its definition index or class is unknown, or when it has an effect the site doesn't
+ * list: a preview without the effect would misrepresent an unusual. Team-coloured effects are
+ * listed once per team; the first (RED) is used.
  */
 export function showcaseUrl(item: NewItem, effects: ShowcaseEffect[]): string | null {
-  if (item.kind !== "unusual" || !item.effect || !item.defindex || !item.playerClass) return null;
+  if (!item.defindex || !item.playerClass) return null;
   const taunt = item.slot?.startsWith("Taunt") ?? false;
   if (!taunt && item.slot !== "Cosmetic") return null;
-  const category = taunt ? "taunt" : "cosmetic";
-  const effect = effects.find((entry) => entry.category === category && entry.name === item.effect);
-  if (!effect) return null;
-  const query = new URLSearchParams({ class: item.playerClass.toLowerCase() });
-  if (taunt) {
-    query.set("taunt", item.defindex);
-    query.set("tauntEffect", effect.id);
-  } else {
-    query.set("cosmetic1", item.defindex);
-    query.set("effect1", effect.id);
+  let effectId: string | null = null;
+  if (item.effect) {
+    const category = taunt ? "taunt" : "cosmetic";
+    const effect = effects.find((entry) => entry.category === category && entry.name === item.effect);
+    if (!effect) return null;
+    effectId = effect.id;
   }
+  const query = new URLSearchParams({ class: item.playerClass.toLowerCase() });
+  query.set(taunt ? "taunt" : "cosmetic1", item.defindex);
+  if (effectId) query.set(taunt ? "tauntEffect" : "effect1", effectId);
   return `${SITE}?${query}`;
 }
 

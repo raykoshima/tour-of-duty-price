@@ -36,10 +36,14 @@ test("links an unusual taunt with a taunt effect only", () => {
   expect(showcaseUrl({ ...taunt, effect: "Burning Flames" }, effects)).toBeNull();
 });
 
-test("no link without an effect, a known effect, a defindex, or a cosmetic or taunt slot", () => {
-  expect(showcaseUrl(unusual({ effect: null }), effects)).toBeNull();
+test("links a cosmetic without an effect as the plain item", () => {
+  const hat = unusual({ kind: "cosmetic", name: "Crabe de Chapeau", effect: null, defindex: "31117", playerClass: "Spy" });
+  expect(showcaseUrl(hat, effects)).toBe("https://showcase.tf/?class=spy&cosmetic1=31117");
+});
+
+test("no link for an unknown effect, without a defindex, or outside cosmetics and taunts", () => {
   expect(showcaseUrl(unusual({ effect: "Nonexistent Effect" }), effects)).toBeNull();
   expect(showcaseUrl(unusual({ defindex: null }), effects)).toBeNull();
   expect(showcaseUrl(unusual({ slot: "Melee weapon" }), effects)).toBeNull();
-  expect(showcaseUrl(unusual({ kind: "cosmetic" }), effects)).toBeNull();
+  expect(showcaseUrl(unusual({ kind: "strange-part", slot: "Strange Part", effect: null }), effects)).toBeNull();
 });

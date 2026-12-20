@@ -44,7 +44,7 @@ const zellSource: Source | false =
               logoUrl: zellSource.logoUrl,
               inventoryUrl: `https://steamcommunity.com/profiles/${zell.steamId}/inventory/#440`,
             };
-            const effects = items.some((item) => item.kind === "unusual") ? await showcaseEffects() : [];
+            const effects = items.some((item) => item.effect) ? await showcaseEffects() : [];
             await bot?.notify(items.map((item) => newItemEmbed(item, owner, showcaseUrl(item, effects))));
           },
         })

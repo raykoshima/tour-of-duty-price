@@ -115,10 +115,15 @@ export function newItemEmbed(
 ): APIEmbed {
   const url = `${owner.inventoryUrl}_2_${item.assetId}`;
   const fields = [];
+  // An unusual's effect name links to its preview; any other cosmetic gets its own field.
   if (item.kind === "unusual") {
     const effect = item.effect ?? "None";
-    fields.push({ name: "Effect", value: showcaseUrl ? `[${effect}](${showcaseUrl})` : effect, inline: true });
+    fields.push({ name: "Effect", value: showcaseUrl && item.effect ? `[${effect}](${showcaseUrl})` : effect, inline: true });
   }
+  if (showcaseUrl && !(item.kind === "unusual" && item.effect)) {
+    fields.push({ name: "Preview", value: `[3D on showcase.tf](${showcaseUrl})`, inline: true });
+  }
+
   if (item.quality) fields.push({ name: "Quality", value: item.quality, inline: true });
   // Only a trade hold is worth showing; tradable now is the normal case.
   if (item.tradable instanceof Date) {
