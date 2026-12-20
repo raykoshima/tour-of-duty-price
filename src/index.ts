@@ -12,44 +12,53 @@ import { createChuniSource } from "./sources/chuni.ts";
 import { createManncoSource } from "./sources/mannco.ts";
 import { createMerchantSource } from "./sources/merchant.ts";
 import { createQuicksellSource } from "./sources/quicksell.ts";
-import type { Source } from "./sources/source.ts";
-import { createSteamInventorySource } from "./sources/steam-inventory.ts";
+import { faviconUrl, type Source } from "./sources/source.ts";
+import {
+  createSteamInventorySource,
+  createSteamProfile,
+  pollInventory,
+  type SteamProfile,
+} from "./sources/steam-inventory.ts";
 import { createStnSource } from "./sources/stn.ts";
 
 const config = loadConfig();
 const db = createDb(config.databaseUrl);
 
 let bot: Bot | null = null;
-
-const zell = {
-  id: "zell",
-  name: "คลังคุณ zell (tradable)",
-  // steamcommunity.com/id/zell_3. The numeric id keeps working if the custom URL changes.
-  steamId: "76561198373959881",
-  intervalMs: config.zell.intervalMs,
-};
 const showcaseEffects = createShowcaseEffects();
+
+/** Watches one account's inventory for new items and posts them under its Steam name and picture. */
+function newItemWatcher(id: string, steamId: string, profile: SteamProfile, fallbackName: string) {
+  return createNewItemWatcher({
+    id,
+    store: createWatermarkStore(db, id),
+    announce: async (items) => {
+      const owner = {
+        name: `${profile.name ?? fallbackName}'s inventory`,
+        logoUrl: profile.avatarUrl ?? faviconUrl("steamcommunity.com"),
+        inventoryUrl: `https://steamcommunity.com/profiles/${steamId}/inventory/#440`,
+      };
+      const effects = items.some((item) => item.effect) ? await showcaseEffects() : [];
+      await bot?.notify(items.map((item) => newItemEmbed(item, owner, showcaseUrl(item, effects))));
+    },
+  });
+}
+
+// steamcommunity.com/id/zell_3. The numeric id keeps working if the custom URL changes.
+const zell = { id: "zell", steamId: "76561198373959881" };
+const zellProfile = createSteamProfile(zell.id, zell.steamId);
 const zellSource =
   config.zell.enabled &&
   createSteamInventorySource({
     ...zell,
-    onInventory: config.zell.newItems
-      ? createNewItemWatcher({
-          id: zell.id,
-          store: createWatermarkStore(db, zell.id),
-          announce: async (items) => {
-            if (!zellSource) return;
-            const owner = {
-              name: `${zellSource.ownerName ?? "zell"}'s inventory`,
-              logoUrl: zellSource.logoUrl,
-              inventoryUrl: `https://steamcommunity.com/profiles/${zell.steamId}/inventory/#440`,
-            };
-            const effects = items.some((item) => item.effect) ? await showcaseEffects() : [];
-            await bot?.notify(items.map((item) => newItemEmbed(item, owner, showcaseUrl(item, effects))));
-          },
-        })
-      : undefined,
+    name: "คลังคุณ zell (tradable)",
+    intervalMs: config.zell.intervalMs,
+    profile: zellProfile,
+    onInventory: config.zell.newItems ? newItemWatcher(zell.id, zell.steamId, zellProfile, "zell") : undefined,
   });
+
+/** Accounts watched only for new items. They have no ticket source, so each is read on its own timer. */
+const OTHER_INVENTORIES = [{ id: "steam-76561198797390137", steamId: "76561198797390137" }];
 
 const sources: Source[] = [
   config.bptf.enabled && createBptfSource(config.bptf.accessToken, config.bptf.intervalMs),
@@ -71,6 +80,20 @@ if (config.discordBotToken) bot = await startBot(config.discordBotToken, db, mon
 else log("DISCORD_BOT_TOKEN not set: changes are only recorded and logged");
 
 await monitor.start();
+
+if (config.otherInventories.enabled) {
+  for (const { id, steamId } of OTHER_INVENTORIES) {
+    const profile = createSteamProfile(id, steamId);
+    pollInventory({
+      id,
+      steamId,
+      intervalMs: config.otherInventories.intervalMs,
+      profile,
+      onInventory: newItemWatcher(id, steamId, profile, "Steam"),
+    });
+  }
+  log(`Watching ${OTHER_INVENTORIES.map((account) => account.id).join(", ")} for new items every ${config.otherInventories.intervalMs / 1000}s`);
+}
 
 const HISTORY_DAYS = 30;
 const PRUNE_EVERY_MS = 6 * 60 * 60 * 1000;

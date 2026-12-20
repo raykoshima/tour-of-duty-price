@@ -23,9 +23,9 @@ Each change message shows the platform with its logo, the ticket, and separate *
 
 A stock drop at the same price is not posted, and neither is a ticket going unlisted or being listed again. Those changes are still saved, so `/mvm` and the API show the current stock.
 
-## New items in คลังคุณ zell
+## New items in watched inventories
 
-Each time the bot reads zell's inventory for the ticket count, it also looks for items that arrived since the last read. Items that can be traded now or after a trade hold are announced. Items that can never be traded, such as achievement items, are not. It posts one message per new item in these groups:
+The bot watches two Steam inventories for new items: zell's, and [one more account](https://steamcommunity.com/profiles/76561198797390137). Each time it reads an inventory, it looks for items that arrived since the last read. Items that can be traded now or after a trade hold are announced. Items that can never be traded, such as achievement items, are not. It posts one message per new item in these groups:
 
 | Group | Which items | Shown |
 |---|---|---|
@@ -34,9 +34,9 @@ Each time the bot reads zell's inventory for the ticket count, it also looks for
 | New Cosmetic | Cosmetics of every other quality, such as Unique, Strange, Genuine and Haunted | A link to a 3D preview on showcase.tf |
 | New Strange Weapon | Strange weapons of every slot, including Strange Genuine and Strange Vintage | |
 
-Each message has the item's picture, its quality, and, for an item on a trade hold, when the hold ends. It goes to the same channel as the price changes. These messages are not part of `/mvm`.
+Each message shows the account's Steam name and picture as "{name}'s inventory", then the item's picture, its quality, and, for an item on a trade hold, when the hold ends. It goes to the same channel as the price changes. These messages are not part of `/mvm`.
 
-TF2 item ids only grow, so the bot stores the highest id it has seen and treats any higher id as new. Items held when the check first runs are not announced. The check reuses the ticket count's request, so it adds no requests to Steam.
+TF2 item ids only grow, so the bot stores the highest id it has seen and treats any higher id as new. Items held when the check first runs are not announced. zell's check reuses the ticket count's request, so it adds no requests to Steam. The other account has no ticket count, so the bot reads it on its own timer, every `OTHER_INVENTORIES_POLL_INTERVAL_SECONDS`. To watch more accounts, add them to `OTHER_INVENTORIES` in `src/index.ts`.
 
 ## Set up
 
@@ -73,6 +73,8 @@ All settings live in `.env`. See [`.env.example`](.env.example) for every option
 | `BPTF_ACCESS_TOKEN` | empty | Required while backpack.tf is enabled. Get it from <https://backpack.tf/connections>. |
 | `MANNCO_API_KEY` | empty | Required while Mannco.store is enabled. Get it from your Mannco.store account settings. |
 | `ZELL_NEW_ITEMS_ENABLED` | `true` | Announce new items in zell's inventory. Works only while `ZELL_ENABLED=true`. |
+| `OTHER_INVENTORIES_ENABLED` | `true` | Announce new items in the other watched accounts. |
+| `OTHER_INVENTORIES_POLL_INTERVAL_SECONDS` | 300 | Seconds between reads of each other account. Minimum 60, because Steam limits inventory requests hard. |
 
 The minimum poll intervals follow each site's rate limit:
 
@@ -98,7 +100,7 @@ Mannco.store limits logins tightly. The bot logs in once, stores the token in th
 | `SourceState` | When each platform may be checked next, so a restart doesn't check early and spend a rate limit. |
 | `GuildSettings` | The update channel each server chose with `/setup`. |
 | `Credential` | The stored Mannco.store login token. |
-| `InventoryWatermark` | The highest item id seen in zell's inventory. Items above it are announced as new. |
+| `InventoryWatermark` | The highest item id seen in each watched inventory. Items above it are announced as new. |
 
 On startup the bot loads the latest `PriceRecord` per platform and ticket as its baseline. A change that happened while the bot was down is announced on the first check.
 

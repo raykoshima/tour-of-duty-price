@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-A Discord bot, written in TypeScript and run with Bun. It watches the cheapest sell offer and stock of the TF2 **Tour of Duty Ticket** (craftable and non-craftable) on several marketplaces, counts the tickets in one public Steam inventory (zell), and announces new items that arrive in that inventory. Data lives in PostgreSQL through Prisma 7. Users see it in [README.md](README.md). This file is for agents working on the code.
+A Discord bot, written in TypeScript and run with Bun. It watches the cheapest sell offer and stock of the TF2 **Tour of Duty Ticket** (craftable and non-craftable) on several marketplaces, counts the tickets in one public Steam inventory (zell), and announces new items that arrive in that inventory and in the other accounts listed in `OTHER_INVENTORIES`. Data lives in PostgreSQL through Prisma 7. Users see it in [README.md](README.md). This file is for agents working on the code.
 
 ## This repository is public
 
@@ -12,7 +12,7 @@ Anything committed is published. Never commit:
 
 Put test scripts and webhook calls in a scratch directory outside the repo, and pass secrets through environment variables. Before you commit, run `git diff --cached` and check for tokens and URLs. `.gitignore` already excludes `.env`, `.env.*` (except `.env.example`), `node_modules/` and `src/generated/`.
 
-Public facts that are fine in code: zell's SteamID64 `76561198373959881`, the `steamcommunity.com/id/zell_3` profile URL, and marketplace URLs.
+Public facts that are fine in code: zell's SteamID64 `76561198373959881`, the second watched account's SteamID64 `76561198797390137` (added on request), the `steamcommunity.com/id/zell_3` profile URL, and marketplace URLs.
 
 ## Commands
 
@@ -56,7 +56,7 @@ Deployment is `docker compose up -d --build`. The container runs `prisma migrate
 
 ## The Steam inventory (zell)
 
-`src/sources/steam-inventory.ts` reads `https://steamcommunity.com/inventory/<steamId>/440/2` in pages of 2,000 items. Steam rate limits this endpoint hard and often answers `429` for minutes, so the minimum interval is 60 s and the default is 300 s. `inventoryItems(pages)` joins each asset to its description by `classid:instanceid`. The source counts only tradable tickets (`tradable === 1`). Craftability comes from the "Not Usable in Crafting" line. The logo is the profile avatar and `ownerName` the Steam name, both from `?xml=1`, re-read once a day.
+`src/sources/steam-inventory.ts` reads `https://steamcommunity.com/inventory/<steamId>/440/2` in pages of 2,000 items. Steam rate limits this endpoint hard and often answers `429` for minutes, so the minimum interval is 60 s and the default is 300 s. `inventoryItems(pages)` joins each asset to its description by `classid:instanceid`. The source counts only tradable tickets (`tradable === 1`). Craftability comes from the "Not Usable in Crafting" line. `fetchInventory` does the paging. `createSteamProfile` reads the avatar and Steam name from `?xml=1`, at most once a day; the source's logo is that avatar. `pollInventory` reads an inventory on its own timer, for accounts without a ticket source, and waits out a `429`.
 
 The optional `onInventory` callback gets every complete inventory read. The new-item watcher uses it, so it never makes its own request to Steam. Its errors are logged and never fail the ticket count.
 
@@ -68,12 +68,13 @@ The optional `onInventory` callback gets every complete inventory read. The new-
   2. `strange-part`: the name starts with `Strange Part:` or `Strange Cosmetic Part:`.
   3. `cosmetic`: Type tag `Cosmetic`, any other quality.
   4. `strange-weapon`: Quality tag `Strange`, or a `type` string starting with `Strange ` (for Strange Genuine and Strange Vintage), and a Type tag for a weapon, PDA or building.
-- The posts' author line is `<Steam name>'s inventory` with zell's profile picture. Both come from the profile's `?xml=1` page (`parseSteamName`, `parseAvatarUrl`), re-read once a day; the name falls back to `zell` until it loads.
+- The posts' author line is `<Steam name>'s inventory` with the account's profile picture. Both come from the profile's `?xml=1` page (`parseSteamName`, `parseAvatarUrl`), re-read once a day; the name falls back to `zell` (or `Steam` for other accounts) until it loads.
 - Items that are tradable now or on a trade hold are announced. A trade hold is read from the `Tradable After: <date> (<time>) GMT` line. Items that can never be traded (`tradable: 0` and no such line, such as achievement items) are skipped. The embed shows a Tradable field only for a trade hold. Its footer is `มันเปิดกล่องอีกแล้ว`; price embeds keep `time to gambling`.
 - It is not a `Source`, so it never appears in `/mvm`, `/prices` or `PriceRecord`. It only posts through `bot.notify`.
 - The image is `https://community.steamstatic.com/economy/image/<icon_url_large>/360fx360f`. The embed colour is the quality's `name_color`.
 - **showcase.tf link** (`src/showcase.ts`): every cosmetic gets a link; without an effect it is `?class=<class>&cosmetic1=<defindex>` in a Preview field. An unusual cosmetic's Effect field links to `https://showcase.tf/?class=<class>&cosmetic1=<defindex>&effect1=<effect id>`. A taunt uses `taunt=<defindex>&tauntEffect=<id>`. The defindex comes from the `itemredirect.php?id=` wiki link in `actions`, and the class from the first Class tag, lowercased. Steam gives only the effect name, so the id comes from `https://showcase.tf/unusual-effects` (`{ effects: [{ id, name, category }] }`), read at most once a day and only when an unusual is announced. The first id wins, which is RED for team-coloured effects. The site's firewall answers 403 unless the User-Agent starts with `Mozilla/5.0`, so this request sends `Mozilla/5.0 (compatible; tour-of-duty-price/0.1)`. Only Type `Cosmetic` and `Taunt*` get a link, so an Unusualifier (its defindex is the tool's, not the taunt's) gets none. If the list fails or lacks the effect, an unusual gets no link rather than a preview without its effect. Paint and style are not passed.
-- `ZELL_NEW_ITEMS_ENABLED` (default `true`) turns the feature on or off. It needs `ZELL_ENABLED=true`.
+- **Accounts**: zell's check runs in the ticket source's `onInventory`. Accounts in `OTHER_INVENTORIES` (`src/index.ts`) are read by `pollInventory` every `OTHER_INVENTORIES_POLL_INTERVAL_SECONDS` (default 300, minimum 60). Their watermark key is the account `id`, such as `steam-76561198797390137`; changing an id restarts that account from scratch, silently. `newItemWatcher` in `index.ts` builds the watcher for any account.
+- `ZELL_NEW_ITEMS_ENABLED` and `OTHER_INVENTORIES_ENABLED` (both default `true`) turn the feature on or off. zell's needs `ZELL_ENABLED=true`.
 
 ## Conventions
 

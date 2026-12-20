@@ -16,6 +16,8 @@ export interface Config {
   quicksell: Platform;
   chuni: Platform;
   zell: Platform & { newItems: boolean };
+  /** The accounts listed in index.ts that are watched only for new items. */
+  otherInventories: Platform;
 }
 
 function env(name: string): string | undefined {
@@ -63,6 +65,7 @@ export function loadConfig(): Config {
   const quicksell = platform("QUICKSELL", 10, 5); // one request covers both tickets
   const chuni = platform("CHUNI", 10, 5); // one request covers both tickets
   const zell = platform("ZELL", 300, 60); // Steam limits inventory requests hard; one per 2,000 items held
+  const otherInventories = platform("OTHER_INVENTORIES", 300, 60); // same Steam limit, per account
 
   return {
     databaseUrl,
@@ -74,5 +77,6 @@ export function loadConfig(): Config {
     quicksell,
     chuni,
     zell: { ...zell, newItems: bool("ZELL_NEW_ITEMS_ENABLED", true) },
+    otherInventories,
   };
 }
