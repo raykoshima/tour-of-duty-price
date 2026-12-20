@@ -37,8 +37,14 @@ export function isChanged(before: Quote, after: Quote): boolean {
   );
 }
 
-/** Every price change is announced; a stock change only when stock rose. */
+/**
+ * A price change between two listed prices is announced; an item going unlisted or being relisted is not.
+ * Otherwise a stock change is announced only when stock rose.
+ */
 export function isAnnounced(change: Change): boolean {
-  if (priceDirection(change.before.price, change.after.price) !== "same") return true;
+  const { price: before } = change.before;
+  const { price: after } = change.after;
+  if ((before === null) !== (after === null)) return false;
+  if (priceDirection(before, after) !== "same") return true;
   return stockDirection(change.before.stock, change.after.stock) === "better";
 }

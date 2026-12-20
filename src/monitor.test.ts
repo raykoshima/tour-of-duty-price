@@ -117,3 +117,20 @@ test("a price change is announced even when stock fell", async () => {
   const { notified } = await firstPoll(fakeSource(usd(85, 3)), store);
   expect(notified).toHaveLength(ITEMS.length);
 });
+
+const unlisted = (stock: number): Quote => ({ price: null, stock });
+
+test("an item going unlisted is saved but not announced", async () => {
+  const { store, saved } = memoryStore(usd(80, 0));
+  const { monitor, notified } = await firstPoll(fakeSource(unlisted(0)), store);
+  expect(notified).toHaveLength(0);
+  expect(saved).toHaveLength(ITEMS.length);
+  expect(monitor.observation("fake", "craftable")?.quote).toEqual(unlisted(0));
+});
+
+test("an item being relisted is saved but not announced", async () => {
+  const { store, saved } = memoryStore(unlisted(0));
+  const { notified } = await firstPoll(fakeSource(usd(80, 1)), store);
+  expect(notified).toHaveLength(0);
+  expect(saved).toHaveLength(ITEMS.length);
+});

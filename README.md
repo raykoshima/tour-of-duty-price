@@ -21,7 +21,7 @@ A Discord bot that watches the cheapest sell offer for the TF2 **Tour of Duty Ti
 
 Each change message shows the platform with its logo, the ticket, and separate **Price** and **Stock** fields. It is green when the ticket got cheaper, or when stock rose at the same price. It is red when the ticket got more expensive.
 
-A stock drop at the same price is not posted. It is still saved, so `/mvm` and the API show the current stock.
+A stock drop at the same price is not posted, and neither is a ticket going unlisted or being listed again. Those changes are still saved, so `/mvm` and the API show the current stock.
 
 ## Set up
 
