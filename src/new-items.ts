@@ -17,6 +17,7 @@ const EFFECT_LINE = /^★ Unusual Effect: (.+)$/;
 const TRADABLE_AFTER = /Tradable After: \w+, (.+?) \((\d+:\d+:\d+)\) GMT/;
 const WEAPON_TYPE = /weapon$|PDA$|^Building$/;
 const STRANGE_PART = /^Strange (?:Cosmetic )?Part:/;
+const WIKI_DEFINDEX = /itemredirect\.php\?id=(\d+)/;
 const ITEM_IMAGE = (icon: string) => `https://community.steamstatic.com/economy/image/${icon}/360fx360f`;
 
 export interface NewItem {
@@ -30,6 +31,12 @@ export interface NewItem {
   tradable: true | Date;
   imageUrl: string | null;
   color: number | null;
+  /** TF2 item definition index, read from the item's wiki link. */
+  defindex: string | null;
+  /** The first class that can use it, such as "Spy". */
+  playerClass: string | null;
+  /** Steam's Type tag, such as "Cosmetic" or "Taunt 1". */
+  slot: string | null;
 }
 
 const tag = (description: Description, category: string) =>
@@ -73,6 +80,9 @@ function toNewItem(kind: NewItemKind, asset: Asset, description: Description, tr
     tradable,
     imageUrl: icon ? ITEM_IMAGE(icon) : null,
     color: Number.isNaN(color) ? null : color,
+    defindex: description.actions?.map((action) => action.link?.match(WIKI_DEFINDEX)?.[1]).find(Boolean) ?? null,
+    playerClass: tag(description, "Class"),
+    slot: tag(description, "Type"),
   };
 }
 
@@ -98,10 +108,17 @@ export function findNewItems(pages: InventoryPage[], after: bigint): { items: Ne
   return { items, highest };
 }
 
-export function newItemEmbed(item: NewItem, owner: { name: string; logoUrl: string; inventoryUrl: string }): APIEmbed {
+export function newItemEmbed(
+  item: NewItem,
+  owner: { name: string; logoUrl: string; inventoryUrl: string },
+  showcaseUrl: string | null = null,
+): APIEmbed {
   const url = `${owner.inventoryUrl}_2_${item.assetId}`;
   const fields = [];
-  if (item.kind === "unusual") fields.push({ name: "Effect", value: item.effect ?? "None", inline: true });
+  if (item.kind === "unusual") {
+    const effect = item.effect ?? "None";
+    fields.push({ name: "Effect", value: showcaseUrl ? `[${effect}](${showcaseUrl})` : effect, inline: true });
+  }
   if (item.quality) fields.push({ name: "Quality", value: item.quality, inline: true });
   // Only a trade hold is worth showing; tradable now is the normal case.
   if (item.tradable instanceof Date) {

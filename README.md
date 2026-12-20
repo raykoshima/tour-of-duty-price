@@ -29,7 +29,7 @@ Each time the bot reads zell's inventory for the ticket count, it also looks for
 
 | Group | Which items | Shown |
 |---|---|---|
-| New Unusual | Every Unusual-quality item except the Horseless Headless Horsemann's Headtaker | The unusual effect |
+| New Unusual | Every Unusual-quality item except the Horseless Headless Horsemann's Headtaker | The unusual effect, linked to a 3D preview on [showcase.tf](https://showcase.tf/) for cosmetics and taunts |
 | New Strange Part | Strange Parts and Strange Cosmetic Parts | |
 | New Cosmetic | Cosmetics of every other quality, such as Unique, Strange, Genuine and Haunted | |
 | New Strange Weapon | Strange weapons of every slot, including Strange Genuine and Strange Vintage | |
@@ -122,6 +122,7 @@ docker compose exec tour-of-duty-price bun -e "console.log(await (await fetch('h
 ## Limitations
 
 - STN, Merchant.tf, Quicksell.store and Chuni have no public API. The STN page layout and the other sites' internal APIs can change without notice. When that happens, `/sources` reports the error and `/mvm` marks the platform.
+- The showcase.tf link needs the effect's name to match showcase.tf's effect list, which the bot reads once a day. When the list can't be read or has no such effect, the message has no link. Team-coloured effects open in their RED version.
 - Platform logos come from Google's favicon service, because several platforms block direct requests for their icons. Chuni uses the logo of CelestiAI, its maker.
 - Chuni lists one "Tour of Duty Ticket" without saying whether it is craftable. Like the other platforms, it is matched by exact name, so it counts as the craftable ticket.
 - คลังคุณ zell (tradable) reads <https://steamcommunity.com/id/zell_3/inventory/> through Steam's public inventory endpoint, which often answers `429` for minutes at a time. The stock shown is then the last recorded count. Tickets on a trade hold are not counted. The platform's logo is the account's profile picture, re-read once a day.

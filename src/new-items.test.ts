@@ -25,6 +25,7 @@ const item = (
 });
 
 const unusualHat = item("1", "Unusual Brain-Warming Wear", "Unusual", "Cosmetic", {
+  actions: [{ link: "http://wiki.teamfortress.com/scripts/itemredirect.php?id=30827&lang=en_US" }],
   descriptions: [{ value: "Mercenary Grade Hat" }, { value: "★ Unusual Effect: Blessed Snowflakes" }],
 });
 const headtaker = item("2", "Unusual Horseless Headless Horsemann's Headtaker", "Unusual", "Melee weapon");
@@ -81,6 +82,7 @@ test("finds announced items above the watermark, oldest first, skipping ones tha
     ["305", "strange-part"],
   ]);
   expect(items[0]!.effect).toBe("Blessed Snowflakes");
+  expect(items[0]!.defindex).toBe("30827");
   expect(items[0]!.tradable).toBe(true);
   expect(items[1]!.tradable).toEqual(new Date("2026-12-25T08:00:00Z"));
 });
@@ -93,6 +95,8 @@ test("embed shows the effect, a trade hold only when there is one, the image and
   expect(unusual.url).toBe("https://steamcommunity.com/profiles/1/inventory/#440_2_301");
   expect(unusual.fields).toContainEqual({ name: "Effect", value: "Blessed Snowflakes", inline: true });
   expect(unusual.fields?.some((f) => f.name === "Tradable")).toBe(false);
+  const linked = newItemEmbed(items[0]!, owner, "https://showcase.tf/?x=1");
+  expect(linked.fields).toContainEqual({ name: "Effect", value: "[Blessed Snowflakes](https://showcase.tf/?x=1)", inline: true });
   expect(unusual.footer?.text).toBe("มันเปิดกล่องอีกแล้ว");
   expect(unusual.image?.url).toBe("https://community.steamstatic.com/economy/image/icon/360fx360f");
   const part = newItemEmbed(items[1]!, owner);

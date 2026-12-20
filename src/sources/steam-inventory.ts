@@ -35,6 +35,8 @@ export interface Description {
   /** 1 when the item can be traded right now; 0 while untradable or on a trade hold. */
   tradable?: number;
   descriptions?: { value: string }[];
+  /** Includes the wiki link, whose `id` is the item's definition index. */
+  actions?: { link?: string; name?: string }[];
   tags?: { category: string; localized_tag_name: string }[];
 }
 

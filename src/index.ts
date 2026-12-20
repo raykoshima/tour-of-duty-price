@@ -6,6 +6,7 @@ import { changeEmbed } from "./embeds.ts";
 import { log } from "./log.ts";
 import { Monitor } from "./monitor.ts";
 import { createNewItemWatcher, newItemEmbed } from "./new-items.ts";
+import { createShowcaseEffects, showcaseUrl } from "./showcase.ts";
 import { createBptfSource } from "./sources/bptf.ts";
 import { createChuniSource } from "./sources/chuni.ts";
 import { createManncoSource } from "./sources/mannco.ts";
@@ -27,6 +28,7 @@ const zell = {
   steamId: "76561198373959881",
   intervalMs: config.zell.intervalMs,
 };
+const showcaseEffects = createShowcaseEffects();
 const zellSource: Source | false =
   config.zell.enabled &&
   createSteamInventorySource({
@@ -42,7 +44,8 @@ const zellSource: Source | false =
               logoUrl: zellSource.logoUrl,
               inventoryUrl: `https://steamcommunity.com/profiles/${zell.steamId}/inventory/#440`,
             };
-            await bot?.notify(items.map((item) => newItemEmbed(item, owner)));
+            const effects = items.some((item) => item.kind === "unusual") ? await showcaseEffects() : [];
+            await bot?.notify(items.map((item) => newItemEmbed(item, owner, showcaseUrl(item, effects))));
           },
         })
       : undefined,

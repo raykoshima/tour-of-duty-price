@@ -43,6 +43,7 @@ Deployment is `docker compose up -d --build`. The container runs `prisma migrate
 | `src/bot.ts` | discord.js client. `/setup` (Manage Channels) stores the update channel for each server. `/mvm` shows recorded prices, private by default, with a 1 minute cooldown per user when public. `notify` posts embeds to every configured channel, 10 per message. |
 | `src/embeds.ts` | Embeds for price or stock changes and for `/mvm`. |
 | `src/new-items.ts` | Finds and announces new items in a Steam inventory. See below. |
+| `src/showcase.ts` | The showcase.tf 3D preview link for an unusual cosmetic or taunt, and the effect list it needs. |
 | `src/api.ts` | Elysia API on port 3000, which is not published: `/prices`, `/prices/:item`, `/sources`, `/health`. |
 | `src/sources/source.ts` | The `Source` interface every platform implements, and `faviconUrl`. |
 | `src/sources/*.ts` | One file per platform: `bptf`, `mannco`, `stn`, `merchant`, `quicksell`, `chuni`, `steam-inventory`. |
@@ -70,6 +71,7 @@ The optional `onInventory` callback gets every complete inventory read. The new-
 - Items that are tradable now or on a trade hold are announced. A trade hold is read from the `Tradable After: <date> (<time>) GMT` line. Items that can never be traded (`tradable: 0` and no such line, such as achievement items) are skipped. The embed shows a Tradable field only for a trade hold. Its footer is `มันเปิดกล่องอีกแล้ว`; price embeds keep `time to gambling`.
 - It is not a `Source`, so it never appears in `/mvm`, `/prices` or `PriceRecord`. It only posts through `bot.notify`.
 - The image is `https://community.steamstatic.com/economy/image/<icon_url_large>/360fx360f`. The embed colour is the quality's `name_color`.
+- **showcase.tf link** (`src/showcase.ts`): an unusual cosmetic's Effect field links to `https://showcase.tf/?class=<class>&cosmetic1=<defindex>&effect1=<effect id>`. A taunt uses `taunt=<defindex>&tauntEffect=<id>`. The defindex comes from the `itemredirect.php?id=` wiki link in `actions`, and the class from the first Class tag, lowercased. Steam gives only the effect name, so the id comes from `https://showcase.tf/unusual-effects` (`{ effects: [{ id, name, category }] }`), read at most once a day and only when an unusual is announced. The first id wins, which is RED for team-coloured effects. The site's firewall answers 403 unless the User-Agent starts with `Mozilla/5.0`, so this request sends `Mozilla/5.0 (compatible; tour-of-duty-price/0.1)`. If the list fails, the message goes out without a link.
 - `ZELL_NEW_ITEMS_ENABLED` (default `true`) turns the feature on or off. It needs `ZELL_ENABLED=true`.
 
 ## Conventions
